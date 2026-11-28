@@ -9,6 +9,12 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { EMP_PADRAO, fmtBRL, num, simular, calcComissao, cpfValido, preencherModelo, idLote } from './regras.js';
+import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste } from './lotes-view.js';
+import { svgMapa, pngMapa } from './mapa-pp.js';
+const LOGOS = {
+  'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
+  'aguas-do-vale': ['img/logo-aguas-do-vale.jpg', 'Condomínio Águas do Vale', 560, 276]
+};
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -16,7 +22,6 @@ const db = getFirestore(app);
 
 // ---------- utilitários de tela ----------
 const $ = (s, el = document) => el.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dados = (form) => Object.fromEntries(new FormData(form));
 const hoje = () => new Date().toISOString().slice(0, 10);
 const dt = (t) => (t?.toDate ? t.toDate() : t ? new Date(t) : null);
@@ -53,32 +58,55 @@ async function copiar(txt) {
 // ---------- estado ----------
 const S = { user: null, perfil: null, emps: {}, empId: null, lotes: [], unsub: null, tab: 'lotes' };
 const isAdmin = () => S.perfil?.role === 'admin';
-const cfg = () => ({ ...EMP_PADRAO['paraiso-prime'], ...(S.emps[S.empId] || {}) });
+const cfg = () => ({ ...(EMP_PADRAO[S.empId] || EMP_PADRAO['paraiso-prime']), ...(S.emps[S.empId] || {}) });
+const precoTxt = (p) => (num(p) > 0 ? fmtBRL(p) : 'Preço a confirmar');
+const INTENCOES = ['Moradia', 'Investimento', 'Lazer', 'Outros'];
 const meuNome = () => S.perfil?.nome || S.user?.email;
 
 // ---------- autenticação ----------
+const PARCERIAS = [
+  ['aguas-do-vale', 'Condomínio Águas do Vale'],
+  ['paraiso-prime', 'Condomínio Paraíso Prime'],
+  ['alugueis-imoveis', 'Aluguéis / Imóveis']
+];
+const nomeParceria = (id) => PARCERIAS.find(([k]) => k === id)?.[1] || id;
+const caixasParceria = (sel = []) => `<fieldset><legend>Quero ser parceiro de (marque um ou mais)</legend>
+  ${PARCERIAS.map(([k, n]) => `<label><input type="checkbox" style="width:auto" name="parceria" value="${k}" ${sel.includes(k) ? 'checked' : ''}> ${n}</label>`).join('')}
+</fieldset>`;
+const parceriasMarcadas = (form) => [...form.querySelectorAll('[name=parceria]:checked')].map((c) => c.value);
+let parceriasCadastro = [];
+
+// Telas de entrada: identidade do site institucional (azul rio + amarelo sol), nunca a cor do condomínio.
+function telaEntrada(html) {
+  document.body.className = 'tela-login';
+  $('#app').innerHTML = `<div class="cartao-login">
+    <img class="logo" src="img/logo-aguas-do-vale.jpg" alt="Águas do Vale Empreendimentos" width="560" height="276">${html}</div>`;
+}
+
 function telaLogin() {
-  $('#app').innerHTML = `
-  <div class="card centro">
-    <h2>Portal do Corretor</h2>
-    <button id="g" style="width:100%">Continuar com Google</button>
-    <p class="mut">ou</p>
+  telaEntrada(`
+    <h2>Portal de Corretores</h2>
+    <p class="sub">Acesse a tabela de vendas, reservas e simulações.</p>
+    <button id="g" class="btn-google">Continuar com Google</button>
+    <p class="ou">ou</p>
     <form id="f">
       <label>E-mail<input name="email" type="email" required autocomplete="email"></label>
       <label>Senha<input name="senha" type="password" required minlength="8" autocomplete="current-password"></label>
-      <label id="lnome" hidden>Nome completo<input name="nome"></label>
-      <button style="width:100%" id="ent">Entrar</button>
+      <div id="lnovo" hidden>
+        <label>Nome completo<input name="nome"></label>
+        ${caixasParceria()}
+      </div>
+      <button class="btn-cta" id="ent">Entrar</button>
     </form>
-    <p class="linha" style="justify-content:space-between;margin-top:10px">
+    <p class="links">
       <a href="#" id="tg">Criar conta</a><a href="#" id="rs">Esqueci a senha</a>
-    </p>
-  </div>`;
+    </p>`);
   let criando = false;
   $('#g').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(falha);
   $('#tg').onclick = (e) => {
     e.preventDefault();
     criando = !criando;
-    $('#lnome').hidden = !criando;
+    $('#lnovo').hidden = !criando;
     $('#ent').textContent = criando ? 'Criar conta' : 'Entrar';
     e.target.textContent = criando ? 'Já tenho conta' : 'Criar conta';
   };
@@ -93,6 +121,8 @@ function telaLogin() {
     const d = dados(e.target);
     try {
       if (criando) {
+        parceriasCadastro = parceriasMarcadas(e.target);
+        if (!parceriasCadastro.length) return toast('Selecione ao menos um empreendimento.', true);
         const c = await createUserWithEmailAndPassword(auth, d.email, d.senha);
         if (d.nome) await updateProfile(c.user, { displayName: d.nome });
       } else await signInWithEmailAndPassword(auth, d.email, d.senha);
@@ -108,39 +138,30 @@ async function carregarPerfil(user) {
   if (!snap.exists()) {
     await setDoc(ref, {
       nome: user.displayName || '', email: user.email, telefone: '', creci: '',
-      role: 'pendente', ativo: false, criadoEm: serverTimestamp()
+      role: 'pendente', ativo: false,
+      ...(parceriasCadastro.length ? { parcerias: parceriasCadastro } : {}), criadoEm: serverTimestamp()
     });
     snap = await getDoc(ref);
   }
   return snap.data();
 }
 
-const PARCERIAS = [
-  ['aguas-do-vale', 'Condomínio Águas do Vale'],
-  ['paraiso-prime', 'Condomínio Paraíso Prime'],
-  ['alugueis-imoveis', 'Aluguéis / Imóveis']
-];
-const nomeParceria = (id) => PARCERIAS.find(([k]) => k === id)?.[1] || id;
-
 function telaPendente() {
   const sel = S.perfil.parcerias || [];
-  $('#app').innerHTML = `
-  <div class="card centro">
+  telaEntrada(`
     <h2>Cadastro em análise</h2>
-    <p>Complete seus dados. A incorporadora vai liberar seu acesso.</p>
-    <form id="f" style="text-align:left">
+    <p class="sub">Complete seus dados. A incorporadora vai liberar seu acesso.</p>
+    <form id="f">
       <label>Nome completo<input name="nome" required value="${esc(S.perfil.nome)}"></label>
       <label>WhatsApp (com DDD)<input name="telefone" required value="${esc(S.perfil.telefone)}"></label>
       <label>CRECI<input name="creci" required value="${esc(S.perfil.creci)}"></label>
-      <fieldset><legend>Quero ser parceiro de</legend>
-        ${PARCERIAS.map(([k, n]) => `<label><input type="checkbox" style="width:auto" name="parceria" value="${k}" ${sel.includes(k) ? 'checked' : ''}> ${n}</label>`).join('')}
-      </fieldset>
-      <button>Salvar</button> <button type="button" class="sec" id="sair">Sair</button>
-    </form>
-  </div>`;
+      ${caixasParceria(sel)}
+      <button class="btn-cta">Salvar</button>
+      <p class="links"><button type="button" class="link" id="sair">Sair</button></p>
+    </form>`);
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
-    const parcerias = [...e.target.querySelectorAll('[name=parceria]:checked')].map((c) => c.value);
+    const parcerias = parceriasMarcadas(e.target);
     if (!parcerias.length) return toast('Selecione ao menos um empreendimento.');
     const { nome, telefone, creci } = dados(e.target);
     await updateDoc(doc(db, 'users', S.user.uid), { nome, telefone, creci, parcerias }).then(() => toast('Dados salvos. Aguarde a liberação.')).catch(falha);
@@ -183,15 +204,19 @@ function shell() {
     .filter(([, e]) => e.ativo || isAdmin())
     .map(([id, e]) => `<option value="${id}" ${id === S.empId ? 'selected' : ''}>${esc(e.nome)}</option>`)
     .join('');
-  $('#app').innerHTML = `
-  <header><strong>Portal do Corretor</strong>
-    <select id="emp" style="width:auto">${opts || '<option>Sem empreendimento</option>'}</select>
-    <span>${esc(meuNome())}</span><button class="sec" id="sair">Sair</button></header>
-  <nav>${tabs.map(([k, n]) => `<button data-tab="${k}">${n}</button>`).join('')}</nav>
-  <main id="view"></main>`;
+  // Tema interno segue o condomínio ativo: roxo no Paraíso Prime, azul no Águas do Vale.
+  document.body.className = `interno ${S.empId === 'aguas-do-vale' ? 'emp-av' : 'emp-pp'}`;
+  $('#app').innerHTML = `<div class="layout">
+  <nav class="menu" aria-label="Menu principal">
+    <p class="marca-emp">${LOGOS[S.empId] ? `<img src="${LOGOS[S.empId][0]}" alt="${LOGOS[S.empId][1]}" width="${LOGOS[S.empId][2]}" height="${LOGOS[S.empId][3]}">` : esc(cfg().nome)}</p>
+    <label class="sel-emp">Empreendimento<select id="emp">${opts || '<option>Sem empreendimento</option>'}</select></label>
+    <div class="itens">${tabs.map(([k, n]) => `<button type="button" data-tab="${k}">${n}</button>`).join('')}</div>
+    <div class="quem"><span>${esc(meuNome())}</span><button type="button" id="sair">Sair</button></div>
+  </nav>
+  <main><p class="faixa-emp">${esc(cfg().nome)}</p><div id="view"></div></main></div>`;
   $('#sair').onclick = () => signOut(auth);
-  $('#emp').onchange = (e) => { S.empId = e.target.value; localStorage.setItem('emp', S.empId); ouvirLotes(); render(); };
-  document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; render(); }));
+  $('#emp').onchange = (e) => { S.empId = e.target.value; localStorage.setItem('emp', S.empId); shell(); };
+  document.querySelectorAll('.menu .itens button').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; render(); }));
   if (!S.empId && isAdmin()) S.tab = 'admin';
   ouvirLotes();
   render();
@@ -215,7 +240,10 @@ function ouvirLotes() {
 
 const VIEWS = {};
 function render() {
-  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
+  document.querySelectorAll('.menu .itens button').forEach((b) => {
+    b.classList.toggle('ativo', b.dataset.tab === S.tab);
+    b.toggleAttribute('aria-current', b.dataset.tab === S.tab);
+  });
   const v = $('#view');
   if (!v) return;
   if (!S.empId && S.tab !== 'admin') {
@@ -237,41 +265,89 @@ const base = () => ({ emp: S.empId, corretorUid: S.user.uid, corretorNome: meuNo
 
 // ---------- disponibilidade + mapa ----------
 VIEWS.lotes = (v) => {
-  const c = { disponivel: 0, reservado: 0, vendido: 0 };
-  S.lotes.forEach((l) => c[l.status] !== undefined && c[l.status]++);
-  const quadras = {};
-  S.lotes.forEach((l) => (quadras[l.quadra] ||= []).push(l));
-  const filtro = S.filtroLote || '';
+  const c = cfg();
+  const visiveis = lotesVisiveis(S.lotes, { emp: S.empId, admin: isAdmin() });
+  const n = (st) => visiveis.filter((l) => l.status === st).length;
+  const quadras = [...new Set(visiveis.map((l) => String(l.quadra)))];
+  const situacoes = isAdmin() ? Object.keys(STATUS_LOTE) : ['disponivel', 'reservado'];
+  S.visao ||= localStorage.getItem('visao') || 'cartoes';
   v.innerHTML = `
-  <div class="grid">
-    <div class="card"><div class="mut">Disponíveis</div><div class="kpi" style="color:var(--ok)">${c.disponivel}</div></div>
-    <div class="card"><div class="mut">Reservados</div><div class="kpi" style="color:var(--warn)">${c.reservado}</div></div>
-    <div class="card"><div class="mut">Vendidos</div><div class="kpi" style="color:var(--bad)">${c.vendido}</div></div>
+  <h1 class="tit-pag">Tabela de vendas</h1>
+  <div class="grid kpis">
+    <div class="card"><div class="mut">Disponíveis</div><div class="kpi" style="color:var(--ok)">${n('disponivel')}</div></div>
+    <div class="card"><div class="mut">Reservados</div><div class="kpi" style="color:var(--alerta)">${n('reservado')}</div></div>
+    ${isAdmin() ? `<div class="card"><div class="mut">Vendidos</div><div class="kpi" style="color:var(--erro)">${n('vendido')}</div></div>` : ''}
   </div>
-  <div class="card mapa"><h2>Mapa de lotes</h2>
-    <p class="mut">Toque no lote para reservar, simular, copiar proposta ou enviar venda.</p>
-    ${Object.entries(quadras).map(([q, ls]) => `<div class="quadra"><strong>Quadra ${esc(q)}</strong><div class="lotes">
-      ${ls.map((l) => `<button class="lt ${l.status}" data-id="${l.id}" title="Q${esc(q)} L${esc(l.lote)} — ${STATUS_LOTE[l.status]}">${esc(l.lote)}</button>`).join('')}
-    </div></div>`).join('') || '<p>Nenhum lote cadastrado.</p>'}
-  </div>
-  <div class="card"><div class="linha" style="justify-content:space-between"><h2>Tabela de preços</h2>
-    <select id="fl" style="width:auto"><option value="">Todos</option>
-      ${Object.entries(STATUS_LOTE).map(([k, n]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-    <div class="tab-wrap"><table><tr><th>Quadra</th><th>Lote</th><th>Área m²</th><th>Preço</th><th>Status</th></tr>
-    ${S.lotes.filter((l) => !filtro || l.status === filtro).map((l) => `<tr data-id="${l.id}" style="cursor:pointer">
-      <td>${esc(l.quadra)}</td><td>${esc(l.lote)}</td><td>${esc(l.area)}</td><td>${fmtBRL(l.preco)}</td>
-      <td><span class="tag ${l.status}">${STATUS_LOTE[l.status]}</span>${l.status === 'reservado' ? `<div class="mut">${esc(l.reservaNome)}</div>` : ''}</td></tr>`).join('')}
-    </table></div></div>`;
-  $('#fl').onchange = (e) => { S.filtroLote = e.target.value; render(); };
-  v.querySelectorAll('[data-id]').forEach((el) => (el.onclick = () => modalLote(S.lotes.find((l) => l.id === el.dataset.id))));
+  ${S.empId === 'paraiso-prime' ? `<div class="card">
+    <div class="linha" style="justify-content:space-between"><h2>Mapa do condomínio · fases 1 e 2</h2>
+      <button type="button" class="sec" id="baixar-mapa">Baixar mapa com disponíveis</button></div>
+    <p class="mut legenda-mapa"><span class="lg disp"></span> Disponível <span class="lg indisp"></span> Indisponível <span class="lg meu"></span> Reservado para você · toque no lote para ver detalhes</p>
+    <div class="mapa-wrap">${svgMapa(S.lotes.filter((l) => l.emp === S.empId), S.user.uid)}</div>
+  </div>` : ''}
+  <div class="card">
+    <div class="linha filtros-topo">
+      <label class="busca">Buscar<input id="quadra" type="search" placeholder="Quadra ou lote (ex.: A9)" value="${esc(S.busca || '')}"></label>
+      <label>Situação<select id="fl"><option value="">Todas</option>
+        ${situacoes.map((k) => `<option value="${k}" ${S.filtroLote === k ? 'selected' : ''}>${STATUS_LOTE[k]}</option>`).join('')}</select></label>
+      <div class="seg" role="group" aria-label="Visualização">
+        <button type="button" data-visao="cartoes" aria-pressed="${S.visao === 'cartoes'}">Cartões</button>
+        <button type="button" data-visao="tabela" aria-pressed="${S.visao === 'tabela'}">Tabela</button>
+      </div>
+    </div>
+    <div class="filtros" role="group" aria-label="Quadras">
+      ${['', ...quadras].map((q) => `<button type="button" data-q="${esc(q)}" class="${(S.filtroQuadra || '') === q ? 'ativo' : ''}">${q ? `Quadra ${esc(q)}` : 'Todas'}</button>`).join('')}
+    </div>
+    <div id="lista"></div>
+    <p class="nota-reajuste">${rodapeReajuste(c)}</p>
+  </div>`;
+  const desenhar = () => {
+    const termo = (S.busca || '').trim().toUpperCase().replace(/\s+/g, '');
+    const ls = visiveis.filter((l) => (!S.filtroLote || l.status === S.filtroLote)
+      && (!S.filtroQuadra || String(l.quadra) === S.filtroQuadra)
+      && (!termo || `${l.quadra}${l.lote}`.toUpperCase().includes(termo) || `${l.quadra}-${l.lote}`.toUpperCase().includes(termo)));
+    $('#lista').innerHTML = !ls.length ? '<p class="mut">Nenhum lote encontrado.</p>'
+      : S.visao === 'cartoes' ? `<div class="lotes">${ls.map((l) => cardLote(l, c, S.user.uid)).join('')}</div>`
+        : `<div class="tab-wrap"><table><tr><th>Quadra</th><th>Lote</th><th>Área m²</th><th>Preço</th><th>Situação</th></tr>
+      ${ls.map((l) => { const [cls, txt] = situacaoLote(l, S.user.uid); return `<tr data-id="${l.id}" style="cursor:pointer">
+        <td>${esc(l.quadra)}</td><td>${esc(l.lote)}</td><td>${esc(l.area)}</td><td>${precoTxt(l.preco)}</td>
+        <td><span class="sitl ${cls}">${txt}</span>${isAdmin() && l.reservaNome ? `<div class="mut">${esc(l.reservaNome)}</div>` : ''}</td></tr>`; }).join('')}
+      </table></div>`;
+    $('#lista').querySelectorAll('[data-id]').forEach((el) => (el.onclick = () => modalLote(S.lotes.find((l) => l.id === el.dataset.id))));
+  };
+  v.querySelectorAll('.mapa-pp [data-id]').forEach((el) => {
+    const abrir = () => {
+      const l = S.lotes.find((x) => x.id === el.dataset.id);
+      if (l && (isAdmin() || l.status !== 'vendido')) modalLote(l); else toast('Lote indisponível');
+    };
+    el.onclick = abrir;
+    el.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), abrir());
+  });
+  if ($('#baixar-mapa')) $('#baixar-mapa').onclick = async () => {
+    try {
+      const blob = await pngMapa(S.lotes.filter((l) => l.emp === S.empId), `${c.nome} — unidades disponíveis`);
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `mapa-paraiso-prime-${hoje()}.jpg` });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } catch (e) { falha(e); }
+  };
+  $('#quadra').oninput = (e) => { S.busca = e.target.value; desenhar(); };
+  $('#fl').onchange = (e) => { S.filtroLote = e.target.value; desenhar(); };
+  v.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { S.filtroQuadra = b.dataset.q; render(); }));
+  v.querySelectorAll('[data-visao]').forEach((b) => (b.onclick = () => {
+    S.visao = b.dataset.visao;
+    try { localStorage.setItem('visao', S.visao); } catch { /* sem armazenamento: só não lembra */ }
+    render();
+  }));
+  desenhar();
 };
 
 function modalLote(l) {
   const meu = l.status === 'reservado' && l.reservaPor === S.user.uid;
   abrirModal(`
     <h2>Quadra ${esc(l.quadra)} · Lote ${esc(l.lote)}</h2>
-    <p><span class="tag ${l.status}">${STATUS_LOTE[l.status]}</span> ${l.status === 'reservado' ? `por ${esc(l.reservaNome)} até ${dtFmt(l.reservaAte)}` : ''}</p>
-    <p>Área: <b>${esc(l.area)} m²</b> · Preço: <b>${fmtBRL(l.preco)}</b></p>
+    <p><span class="sitl ${situacaoLote(l, S.user.uid)[0]}">${situacaoLote(l, S.user.uid)[1]}</span>
+      ${meu || isAdmin() ? (l.status === 'reservado' ? ` até ${dtFmt(l.reservaAte)}${isAdmin() && l.reservaNome ? ` · ${esc(l.reservaNome)}` : ''}` : '') : ''}</p>
+    <p>Área: <b>${esc(l.area)} m²</b> · Preço: <b>${precoTxt(l.preco)}</b></p>
     <div class="linha">
       ${l.status === 'disponivel' ? '<button data-a="reservar">Reservar</button>' : ''}
       ${meu || (isAdmin() && l.status === 'reservado') ? '<button class="perigo" data-a="cancelar">Cancelar reserva</button>' : ''}
@@ -279,6 +355,7 @@ function modalLote(l) {
       <button class="sec" data-a="simular">Simular</button>
       <button class="sec" data-a="proposta">Copiar proposta</button>
       ${l.status !== 'vendido' ? '<button class="sec" data-a="desconto">Solicitar desconto</button>' : ''}
+      ${isAdmin() ? '<button class="sec" data-a="editar">Editar lote</button>' : ''}
     </div>`, (d) => {
     const acoes = {
       reservar: () => formReserva(l),
@@ -286,9 +363,10 @@ function modalLote(l) {
       venda: () => formVenda(l),
       simular: () => { S.simLote = l.id; S.tab = 'simulador'; fecharModal(); render(); },
       proposta: () => copiar(preencherModelo(cfg().modeloProposta, {
-        empreendimento: cfg().nome, quadra: l.quadra, lote: l.lote, area: l.area, preco: fmtBRL(l.preco), corretor: meuNome()
-      })),
-      desconto: () => formDesconto(l)
+        empreendimento: cfg().nome, quadra: l.quadra, lote: l.lote, area: l.area, preco: precoTxt(l.preco), corretor: meuNome()
+      }) + (cfg().notaReajuste ? `\n${cfg().notaReajuste}` : '')),
+      desconto: () => formDesconto(l),
+      editar: () => formEditarLote(l)
     };
     d.querySelectorAll('[data-a]').forEach((b) => (b.onclick = acoes[b.dataset.a]));
   });
@@ -297,17 +375,23 @@ function modalLote(l) {
 // ---------- reservas ----------
 function formReserva(l) {
   abrirModal(`<h2>Reservar Q${esc(l.quadra)} L${esc(l.lote)}</h2>
-    <form id="fr"><label>Nome do cliente<input name="cliente" required></label>
-    <label>WhatsApp do cliente<input name="whatsapp"></label>
+    <form id="fr">
+    <label>Nome do corretor<input name="corretorNome" required value="${esc(meuNome())}"></label>
+    <label>WhatsApp do corretor (com DDD)<input name="corretorWhatsapp" required inputmode="tel" value="${esc(S.perfil.telefone)}"></label>
+    <label>Nome do cliente<input name="cliente" required></label>
+    <label>Intenção do cliente<select name="intencao" required><option value="">Selecione</option>
+      ${INTENCOES.map((x) => `<option>${x}</option>`).join('')}</select></label>
     <p class="mut">Validade: ${cfg().reservaHoras} horas.</p><button>Confirmar reserva</button></form>`, (d) => {
     $('#fr', d).onsubmit = async (e) => {
       e.preventDefault();
       const f = dados(e.target);
       const ate = Timestamp.fromMillis(Date.now() + cfg().reservaHoras * 3600e3);
       const b = writeBatch(db);
-      b.update(doc(db, 'lotes', l.id), { status: 'reservado', reservaPor: S.user.uid, reservaNome: meuNome(), reservaAte: ate });
+      // O lote guarda só quem reservou (uid): os outros corretores veem "Reservado", sem nome nem cliente.
+      b.update(doc(db, 'lotes', l.id), { status: 'reservado', reservaPor: S.user.uid, reservaAte: ate });
       b.set(doc(collection(db, 'reservas')), {
-        ...base(), loteId: l.id, quadra: l.quadra, lote: l.lote, cliente: f.cliente, whatsapp: f.whatsapp, status: 'ativa', reservaAte: ate
+        ...base(), corretorNome: f.corretorNome, corretorWhatsapp: f.corretorWhatsapp.replace(/\D/g, ''), loteId: l.id, quadra: l.quadra,
+        lote: l.lote, cliente: f.cliente, intencao: f.intencao, status: 'ativa', reservaAte: ate
       });
       await b.commit().then(() => { toast('Lote reservado!'); fecharModal(); }).catch(falha);
     };
@@ -342,11 +426,11 @@ VIEWS.reservas = async (v) => {
   const rs = await lista('reservas');
   const agora = Date.now();
   v.innerHTML = `<div class="card"><h2>Reservas</h2><div class="tab-wrap"><table>
-    <tr><th>Lote</th><th>Cliente</th>${isAdmin() ? '<th>Corretor</th>' : ''}<th>Validade</th><th>Status</th><th></th></tr>
+    <tr><th>Lote</th><th>Cliente</th><th>Intenção</th>${isAdmin() ? '<th>Corretor</th>' : ''}<th>Validade</th><th>Status</th><th></th></tr>
     ${rs.map((r) => {
       const vencida = r.status === 'ativa' && dt(r.reservaAte) < agora;
-      return `<tr><td>Q${esc(r.quadra)} L${esc(r.lote)}</td><td>${esc(r.cliente)}<div class="mut">${esc(r.whatsapp)}</div></td>
-      ${isAdmin() ? `<td>${esc(r.corretorNome)}</td>` : ''}<td>${dtFmt(r.reservaAte)}</td>
+      return `<tr><td>Q${esc(r.quadra)} L${esc(r.lote)}</td><td>${esc(r.cliente)}</td><td>${esc(r.intencao || '-')}</td>
+      ${isAdmin() ? `<td>${esc(r.corretorNome)}<div class="mut">${esc(r.corretorWhatsapp)}</div></td>` : ''}<td>${dtFmt(r.reservaAte)}</td>
       <td>${rotulo(r.status)}${vencida ? ' <span class="tag vendido">vencida</span>' : ''}</td>
       <td>${r.status === 'ativa' ? `<button class="perigo" data-c="${r.id}">Cancelar</button>` : ''}</td></tr>`;
     }).join('') || '<tr><td colspan="6">Nenhuma reserva.</td></tr>'}</table></div>
@@ -408,7 +492,7 @@ Valor final: ${fmtBRL(r.valorFinal)}
 Entrada: ${fmtBRL(r.entrada)} (mínimo ${c.entradaMinPct}% = ${fmtBRL(r.entradaMin)})
 ${r.parcelas ? `Saldo: ${fmtBRL(r.saldo)} em ${r.parcelas}x de ${fmtBRL(r.parcela)}` : 'Pagamento à vista'}
 Total: ${fmtBRL(r.total)}
-*Simulação sujeita à aprovação da incorporadora.`;
+*Simulação sujeita à aprovação da incorporadora.${c.notaReajuste ? `\n*${c.notaReajuste}` : ''}`;
     $('#res').innerHTML = `${r.entradaOk ? '' : `<p class="tag vendido">Entrada abaixo do mínimo de ${c.entradaMinPct}% (${fmtBRL(r.entradaMin)})</p>`}
       <pre>${esc(txt)}</pre><button class="sec" id="cp">Copiar para o cliente</button>`;
     $('#cp').onclick = () => copiar(txt);
@@ -607,7 +691,7 @@ VIEWS.admin = async (v) => {
       <td>${u.id === S.user.uid ? '' : u.ativo ? `<button class="perigo" data-off="${u.id}">Desativar</button>` : `<button data-on="${u.id}">Aprovar</button>`}</td></tr>`).join('')}
   </table></div></div>
   ${S.empId ? `<div class="card"><h2>Importar / atualizar lotes</h2>
-    <p class="mut">Uma linha por lote: <code>quadra;lote;area;preco;status</code> (status: disponivel, reservado ou vendido). Pode colar direto do Google Sheets (colunas separadas por tab).</p>
+    <p class="mut">Uma linha por lote: <code>quadra;lote;area;preco;status</code> (status: disponivel, reservado ou vendido). Pode colar direto do Google Sheets (colunas separadas por tab). Preço vazio aparece como "Preço a confirmar". Para ajustar um lote só, toque nele na aba Disponibilidade e use "Editar lote".</p>
     <textarea id="csv" placeholder="A;1;360;89900;disponivel"></textarea><button id="imp">Importar</button></div>
   <div class="card"><h2>Regras do empreendimento</h2><form id="fc"><div class="grid">
     <label>Nome<input name="nome" value="${esc(c.nome)}"></label>
@@ -618,7 +702,9 @@ VIEWS.admin = async (v) => {
     <label>Juros a.m. financiamento %<input name="taxaMensal" value="${c.taxaMensal}"></label>
     <label>Validade da reserva (h)<input name="reservaHoras" value="${c.reservaHoras}"></label>
     <label>Super meta (lotes)<input name="superMetaLotes" value="${c.superMetaLotes}"></label>
-    <label>Super meta (dias)<input name="superMetaDias" value="${c.superMetaDias}"></label></div>
+    <label>Super meta (dias)<input name="superMetaDias" value="${c.superMetaDias}"></label>
+    <label>Planos exibidos (meses, separados por vírgula)<input name="planos" value="${esc((c.planos || []).join(', '))}"></label></div>
+    <label>Nota de reajuste (aparece no rodapé da tabela, na simulação e na proposta)<textarea name="notaReajuste">${esc(c.notaReajuste)}</textarea></label>
     <label>Faixas de comissão (min:%, separadas por vírgula)<input name="faixas" value="${c.faixasComissao.map((f) => `${f.min}:${f.pct}`).join(', ')}"></label>
     <label>Modelo de proposta (use {quadra} {lote} {area} {preco} {corretor} {empreendimento})<textarea name="modeloProposta">${esc(c.modeloProposta)}</textarea></label>
     <button>Salvar regras</button></form></div>` : ''}`;
@@ -699,6 +785,7 @@ VIEWS.admin = async (v) => {
     const faixas = f.faixas.split(',').map((p) => p.split(':').map(num)).filter(([m, p]) => m > 0 && p > 0).map(([min, pct]) => ({ min, pct }));
     const novo = {
       nome: f.nome, ativo: f.ativo === 'true', modeloProposta: f.modeloProposta, faixasComissao: faixas,
+      notaReajuste: f.notaReajuste.trim(), planos: f.planos.split(',').map(num).filter((m) => m > 0),
       ...Object.fromEntries(['entradaMinPct', 'parcelasSemJurosMax', 'financiamentoMeses', 'taxaMensal', 'reservaHoras', 'superMetaLotes', 'superMetaDias'].map((k) => [k, num(f[k])]))
     };
     await setDoc(doc(db, 'empreendimentos', S.empId), novo, { merge: true }).catch(falha);
@@ -706,3 +793,21 @@ VIEWS.admin = async (v) => {
     toast('Regras salvas');
   };
 };
+
+// Admin ajusta um lote sem reimportar a planilha.
+function formEditarLote(l) {
+  abrirModal(`<h2>Editar Q${esc(l.quadra)} L${esc(l.lote)}</h2>
+    <form id="fe"><div class="grid">
+      <label>Área m²<input name="area" inputmode="decimal" value="${esc(l.area)}"></label>
+      <label>Preço (vazio = a confirmar)<input name="preco" inputmode="decimal" value="${num(l.preco) > 0 ? esc(l.preco) : ''}"></label>
+      <label>Situação<select name="status">${Object.entries(STATUS_LOTE).map(([k, n]) => `<option value="${k}" ${l.status === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    </div><button>Salvar lote</button></form>`, (d) => {
+    $('#fe', d).onsubmit = async (e) => {
+      e.preventDefault();
+      const f = dados(e.target);
+      const novo = { area: num(f.area), preco: num(f.preco), status: f.status };
+      if (f.status === 'disponivel') Object.assign(novo, { reservaPor: null, reservaNome: null, reservaAte: null });
+      await updateDoc(doc(db, 'lotes', l.id), novo).then(() => { toast('Lote atualizado'); fecharModal(); }).catch(falha);
+    };
+  });
+}

@@ -8,6 +8,9 @@ export const EMP_PADRAO = {
     parcelasSemJurosMax: 12,
     financiamentoMeses: 120,
     taxaMensal: 0,
+    planos: [60, 120],
+    notaReajuste:
+      'As parcelas são reajustadas anualmente pelo IGP-M a partir da 13ª parcela. No Condomínio Paraíso Prime, o reajuste só começa após a conclusão das obras do empreendimento. Valores sujeitos a confirmação pela incorporadora.',
     reservaHoras: 48,
     faixasComissao: [
       { min: 1, pct: 3 },
@@ -27,6 +30,9 @@ export const EMP_PADRAO = {
     parcelasSemJurosMax: 12,
     financiamentoMeses: 120,
     taxaMensal: 0,
+    planos: [60, 120, 180],
+    notaReajuste:
+      'As parcelas são reajustadas anualmente pelo IGP-M a partir da 13ª parcela. Valores sujeitos a confirmação pela incorporadora.',
     reservaHoras: 48,
     faixasComissao: [{ min: 1, pct: 3 }],
     superMetaLotes: 0,
