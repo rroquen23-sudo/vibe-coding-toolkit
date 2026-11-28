@@ -115,7 +115,15 @@ async function carregarPerfil(user) {
   return snap.data();
 }
 
+const PARCERIAS = [
+  ['aguas-do-vale', 'Condomínio Águas do Vale'],
+  ['paraiso-prime', 'Condomínio Paraíso Prime'],
+  ['alugueis-imoveis', 'Aluguéis / Imóveis']
+];
+const nomeParceria = (id) => PARCERIAS.find(([k]) => k === id)?.[1] || id;
+
 function telaPendente() {
+  const sel = S.perfil.parcerias || [];
   $('#app').innerHTML = `
   <div class="card centro">
     <h2>Cadastro em análise</h2>
@@ -124,12 +132,18 @@ function telaPendente() {
       <label>Nome completo<input name="nome" required value="${esc(S.perfil.nome)}"></label>
       <label>WhatsApp (com DDD)<input name="telefone" required value="${esc(S.perfil.telefone)}"></label>
       <label>CRECI<input name="creci" required value="${esc(S.perfil.creci)}"></label>
+      <fieldset><legend>Quero ser parceiro de</legend>
+        ${PARCERIAS.map(([k, n]) => `<label><input type="checkbox" style="width:auto" name="parceria" value="${k}" ${sel.includes(k) ? 'checked' : ''}> ${n}</label>`).join('')}
+      </fieldset>
       <button>Salvar</button> <button type="button" class="sec" id="sair">Sair</button>
     </form>
   </div>`;
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
-    await updateDoc(doc(db, 'users', S.user.uid), dados(e.target)).then(() => toast('Dados salvos. Aguarde a liberação.')).catch(falha);
+    const parcerias = [...e.target.querySelectorAll('[name=parceria]:checked')].map((c) => c.value);
+    if (!parcerias.length) return toast('Selecione ao menos um empreendimento.');
+    const { nome, telefone, creci } = dados(e.target);
+    await updateDoc(doc(db, 'users', S.user.uid), { nome, telefone, creci, parcerias }).then(() => toast('Dados salvos. Aguarde a liberação.')).catch(falha);
   };
   $('#sair').onclick = () => signOut(auth);
 }
@@ -586,8 +600,9 @@ VIEWS.admin = async (v) => {
     <h3>Corretores no rodízio de ${esc(c.nome)}</h3>
     ${corretores.map((u) => `<label><input type="checkbox" style="width:auto" data-rod="${u.id}" ${fila.includes(u.id) ? 'checked' : ''}> ${esc(u.nome || u.email)}</label>`).join('') || '<p class="mut">Nenhum corretor ativo.</p>'}
   </div>
-  <div class="card"><h2>Corretores</h2><div class="tab-wrap"><table><tr><th>Nome</th><th>Contato</th><th>CRECI</th><th>Situação</th><th></th></tr>
+  <div class="card"><h2>Corretores</h2><div class="tab-wrap"><table><tr><th>Nome</th><th>Contato</th><th>CRECI</th><th>Parceria</th><th>Situação</th><th></th></tr>
     ${users.map((u) => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}<div class="mut">${esc(u.telefone)}</div></td><td>${esc(u.creci)}</td>
+      <td>${(u.parcerias || []).map((p) => esc(nomeParceria(p))).join('<br>') || '<span class="mut">—</span>'}</td>
       <td>${u.role === 'pendente' ? '<span class="tag reservado">pendente</span>' : u.ativo ? `<span class="tag disponivel">${esc(u.role)}</span>` : '<span class="tag vendido">inativo</span>'}</td>
       <td>${u.id === S.user.uid ? '' : u.ativo ? `<button class="perigo" data-off="${u.id}">Desativar</button>` : `<button data-on="${u.id}">Aprovar</button>`}</td></tr>`).join('')}
   </table></div></div>
