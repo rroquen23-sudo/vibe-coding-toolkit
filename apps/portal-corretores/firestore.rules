@@ -1,0 +1,82 @@
+rules_version = '2';
+// Segurança do portal: só corretor aprovado (role corretor/admin + ativo) lê dados.
+// Cada corretor só vê o que é dele; aprovações e preços só o admin altera.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function perfilPath() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function perfil() { return get(perfilPath()).data; }
+    function isAdmin() { return signed() && exists(perfilPath()) && perfil().role == 'admin'; }
+    function isCorretor() {
+      return signed() && exists(perfilPath()) && perfil().role in ['corretor', 'admin'] && perfil().ativo == true;
+    }
+    function uid() { return request.auth.uid; }
+    function criaPraSi() { return request.resource.data.corretorUid == uid(); }
+    function ehDono() { return resource.data.corretorUid == uid(); }
+    function soCampos(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    match /users/{id} {
+      allow read: if (signed() && uid() == id) || isAdmin();
+      allow create: if signed() && uid() == id
+        && request.resource.data.role == 'pendente' && request.resource.data.ativo == false;
+      allow update: if isAdmin() || (signed() && uid() == id && soCampos(['nome', 'telefone', 'creci']));
+      allow delete: if isAdmin();
+    }
+
+    match /empreendimentos/{id} {
+      allow read: if isCorretor();
+      allow write: if isAdmin();
+    }
+
+    match /config/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /lotes/{id} {
+      allow read: if isCorretor();
+      allow write: if isAdmin();
+      // Corretor pode reservar um lote livre para si ou liberar a própria reserva.
+      allow update: if isCorretor() && soCampos(['status', 'reservaPor', 'reservaNome', 'reservaAte']) && (
+        (resource.data.status == 'disponivel' && request.resource.data.status == 'reservado'
+          && request.resource.data.reservaPor == uid())
+        || (resource.data.status == 'reservado' && resource.data.reservaPor == uid()
+          && request.resource.data.status == 'disponivel'));
+    }
+
+    match /reservas/{id} {
+      allow read: if isAdmin() || (isCorretor() && ehDono());
+      allow create: if isCorretor() && criaPraSi() && request.resource.data.status == 'ativa'
+        && getAfter(/databases/$(db)/documents/lotes/$(request.resource.data.loteId)).data.reservaPor == uid();
+      allow update: if isAdmin() || (isCorretor() && ehDono() && resource.data.status == 'ativa'
+        && request.resource.data.status == 'cancelada' && soCampos(['status', 'canceladoEm']));
+    }
+
+    match /vendas/{id} {
+      allow read: if isAdmin() || (isCorretor() && ehDono());
+      allow create: if isCorretor() && criaPraSi() && request.resource.data.status == 'em_analise';
+      allow update, delete: if isAdmin();
+    }
+
+    match /solicitacoes/{id} {
+      allow read: if isAdmin() || (isCorretor() && ehDono());
+      allow create: if isCorretor() && criaPraSi() && request.resource.data.status == 'pendente';
+      allow update, delete: if isAdmin();
+    }
+
+    match /leads/{id} {
+      allow read: if isAdmin() || (isCorretor() && ehDono());
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isCorretor() && ehDono() && soCampos(['status', 'notas', 'atualizadoEm']));
+    }
+
+    match /precadastros/{id} {
+      allow read, update, delete: if isAdmin() || (isCorretor() && ehDono());
+      allow create: if isCorretor() && criaPraSi();
+    }
+
+    match /agenda/{id} {
+      allow read, update, delete: if isAdmin() || (isCorretor() && ehDono());
+      allow create: if isCorretor() && criaPraSi();
+    }
+  }
+}

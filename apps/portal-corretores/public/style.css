@@ -1,0 +1,34 @@
+:root{--bg:#f4f6f5;--card:#fff;--tx:#1d2b27;--mut:#5f6f6a;--pri:#0f6b5b;--bd:#d9e0dd;--ok:#2e9d4f;--warn:#e0a800;--bad:#d64545}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--pri);color:#fff}
+header strong{margin-right:auto}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--bd)}
+nav button{background:none;border:0;padding:8px 12px;border-radius:8px;white-space:nowrap;color:var(--tx)}
+nav button.on{background:var(--pri);color:#fff}
+main{padding:16px;max-width:1100px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.centro{max-width:420px;margin:40px auto;text-align:center}
+h2{margin:0 0 12px;font-size:18px}h3{margin:14px 0 8px;font-size:15px}
+button,.btn{cursor:pointer;border:1px solid var(--pri);background:var(--pri);color:#fff;padding:8px 14px;border-radius:8px;font:inherit}
+button.sec{background:#fff;color:var(--pri)}button.perigo{background:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;font:inherit;background:#fff}
+textarea{min-height:80px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px;border-bottom:1px solid var(--bd);vertical-align:top}
+.tab-wrap{overflow-x:auto}
+.kpi{font-size:22px;font-weight:700}.mut{color:var(--mut);font-size:13px}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;color:#fff;background:var(--mut)}
+.disponivel{background:var(--ok)}.reservado{background:var(--warn);color:#222}.vendido{background:var(--bad)}
+.mapa .quadra{margin-bottom:10px}.mapa .lotes{display:flex;flex-wrap:wrap;gap:4px}
+.mapa .lt{width:44px;height:36px;border:0;border-radius:6px;padding:0;font-size:12px;font-weight:600}
+dialog{border:0;border-radius:12px;padding:0;max-width:560px;width:calc(100% - 32px)}
+dialog .box{padding:18px;max-height:85vh;overflow:auto}
+dialog::backdrop{background:#0006}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:9}
+#toast.erro{background:var(--bad)}
+pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:8px}
