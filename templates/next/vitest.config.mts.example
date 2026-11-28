@@ -1,7 +1,16 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+const local = (file: string) => fileURLToPath(new URL(file, import.meta.url));
+
 export default defineConfig({
-  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  resolve: {
+    alias: {
+      "@": local("./src"),
+      // Tests run outside React Server Components; use the package's server build, not its client guard.
+      // Next still enforces the boundary because this config only applies to Vitest.
+      "server-only": local("./node_modules/server-only/empty.js"),
+    },
+  },
   test: { environment: "node", include: ["src/**/*.test.ts"], restoreMocks: true },
 });
