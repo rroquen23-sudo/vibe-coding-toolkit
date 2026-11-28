@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EMP_PADRAO } from './public/regras.js';
+import { esc, lotesVisiveis, parcelasLote, cardLote, rodapeReajuste } from './public/lotes-view.js';
+
+const pp = EMP_PADRAO['paraiso-prime'];
+const lotes = [
+  { id: '1', emp: 'paraiso-prime', quadra: 'A9', lote: '4', area: 250, preco: 0, status: 'disponivel' },
+  { id: '2', emp: 'paraiso-prime', quadra: 'A1', lote: '2', area: 300, preco: 120000, status: 'disponivel' },
+  { id: '3', emp: 'paraiso-prime', quadra: 'A1', lote: '3', area: 300, preco: 120000, status: 'reservado', reservaPor: 'eu' },
+  { id: '4', emp: 'paraiso-prime', quadra: 'A1', lote: '5', area: 300, preco: 120000, status: 'reservado', reservaPor: 'outro' },
+  { id: '5', emp: 'paraiso-prime', quadra: 'A1', lote: '6', area: 300, preco: 120000, status: 'vendido' },
+  { id: '6', emp: 'aguas-do-vale', quadra: 'B1', lote: '1', area: 400, preco: 90000, status: 'disponivel' }
+];
+
+test('corretor vê disponíveis e reservados do empreendimento ativo, nunca vendidos nem outro condomínio', () => {
+  const ids = lotesVisiveis(lotes, { emp: 'paraiso-prime', admin: false }).map((l) => l.id);
+  assert.deepEqual(ids, ['1', '2', '3', '4']);
+});
+
+test('admin vê todos os lotes do empreendimento ativo', () => {
+  assert.equal(lotesVisiveis(lotes, { emp: 'paraiso-prime', admin: true }).length, 5);
+});
+
+test('lote sem preço mostra "Preço a confirmar" e não inventa parcelas', () => {
+  assert.equal(parcelasLote(lotes[0], pp), null);
+  const html = cardLote(lotes[0], pp, 'eu');
+  assert.match(html, /Preço a confirmar/);
+  assert.doesNotMatch(html, /R\$/);
+});
+
+test('PP mostra só os planos de 60 e 120 meses, com entrada mínima da configuração', () => {
+  const p = parcelasLote(lotes[1], pp);
+  assert.deepEqual(p.planos.map((x) => x.meses), [60, 120]);
+  assert.equal(Math.round(p.entrada), Math.round(120000 * pp.entradaMinPct / 100));
+  const html = cardLote(lotes[1], pp, 'eu');
+  assert.match(html, /60 meses/);
+  assert.match(html, /120 meses/);
+  assert.doesNotMatch(html, /180 meses/);
+});
+
+test('reserva: só o próprio corretor vê que é dele', () => {
+  assert.match(cardLote(lotes[2], pp, 'eu'), /sitl meu">Reservado para você/);
+  const alheio = cardLote(lotes[3], pp, 'eu');
+  assert.match(alheio, /Reservado/);
+  assert.doesNotMatch(alheio, /para você/);
+});
+
+test('nome do condomínio é exato e a nota de reajuste existe', () => {
+  assert.equal(pp.nome, 'Condomínio Paraíso Prime');
+  assert.match(rodapeReajuste(pp), /13ª parcela/);
+  assert.match(rodapeReajuste(pp), /conclusão das obras/);
+});
+
+test('dados do banco são escapados', () => {
+  const html = cardLote({ ...lotes[1], quadra: '<img onerror=x>' }, pp, 'eu');
+  assert.doesNotMatch(html, /<img/);
+  assert.equal(esc('<a>"\''), '&lt;a&gt;&quot;&#39;');
+});
+
+test('mapa do PP cobre as duas fases (414 lotes) sem lote repetido', async () => {
+  const { LOTES_PP, svgMapa, chaveLote } = await import('./public/mapa-pp.js');
+  assert.equal(LOTES_PP.length, 414);
+  assert.equal(new Set(LOTES_PP.map((p) => `${p.q}-${p.n}`)).size, 414);
+  assert.ok(LOTES_PP.some((p) => p.q === 'C9') && LOTES_PP.some((p) => p.q === 'D8'));
+  assert.equal(chaveLote('a9', '04'), 'A9-4');
+  const svg = svgMapa([{ id: 'x', quadra: 'A9', lote: '04', status: 'disponivel' }, { id: 'y', quadra: 'D8', lote: '5', status: 'vendido' }]);
+  assert.match(svg, /class="lt-m disp"\s+data-id="x"/);
+  assert.match(svg, /class="lt-m indisp"\s+data-id="y"/);
+  const meu = { id: 'z', quadra: 'C1', lote: '1', status: 'reservado', reservaPor: 'eu' };
+  assert.match(svgMapa([meu], 'eu'), /class="lt-m meu"/);
+  assert.match(svgMapa([meu], 'outro'), /class="lt-m indisp"/);
+  assert.equal((svgMapa([]).match(/class="selo"/g) || []).length, 414);
+});

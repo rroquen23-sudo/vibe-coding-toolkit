@@ -1,0 +1,71 @@
+# Portal do Corretor — Águas do Vale Empreendimentos
+
+Static site + Firebase (Auth + Firestore). Free tier (Spark plan), no server, no build step.
+User-facing guide below is in Portuguese because the operators are Brazilian.
+
+## O que tem
+
+- Login: **Continuar com Google** ou **e-mail e senha**. Todo cadastro novo entra como *pendente* até o admin aprovar.
+- Abas do corretor:
+  - Disponibilidade: mapa colorido (verde, amarelo, vermelho) e tabela de preços.
+  - Simulador: entrada mínima de 6,66%; entrada maior reduz as parcelas.
+  - Reservas: reservar e cancelar.
+  - Vendas: ficha de aprovação com CPF validado, plano, entrada parcelada e crédito de distrato.
+  - Leads: os seus leads, com status (novos e convertidos).
+  - Agenda.
+  - Pré-cadastros.
+  - Comissões: faixas progressivas do mês e super meta.
+- Aba Admin:
+  - aprovar ou desativar corretores;
+  - aprovar ou recusar vendas e descontos;
+  - distribuir leads por rodízio, escolhendo quem participa;
+  - importar lotes colando do Sheets;
+  - editar as regras de cada empreendimento.
+- Segurança: `firestore.rules` garante no servidor que cada corretor só vê os próprios leads, vendas e reservas, e que só o admin altera preços e aprova vendas.
+
+## Colocar no ar (uma vez, cerca de 30 min)
+
+1. **Criar o projeto:** acesse console.firebase.google.com, clique em **Adicionar projeto** e use o nome `aguasdovale-portal`. Desative o Analytics. O plano continua **Spark (grátis)**.
+2. **Login:**
+   1. No menu da esquerda, abra **Segurança** (em inglês, *Security*) e depois **Authentication**. Se o menu estiver recolhido, clique no ☰ no canto superior esquerdo. Atalho: digite "Authentication" na barra de busca do topo do console.
+   2. Se aparecer um botão **Vamos começar** (*Get started*), clique nele.
+   3. Abra a aba **Método de login** (*Sign-in method*).
+   4. Clique em **Google**, ative a chave, escolha o seu e-mail de suporte e clique em **Salvar**.
+   5. Clique em **Adicionar novo provedor**, depois em **E-mail/senha**. Ative só a primeira chave e clique em **Salvar**.
+3. **Banco:**
+   1. No menu da esquerda, abra **Bancos de dados e armazenamento** (*Databases & Storage*) e depois **Firestore**. Atalho: digite "Firestore" na busca do topo.
+   2. Clique em **Criar banco de dados**.
+   3. Se perguntar a edição, escolha **Standard**.
+   4. Escolha o local `southamerica-east1 (São Paulo)`. Ele não pode ser trocado depois.
+   5. Escolha o **modo de produção**, mesmo com o console recomendando o modo de teste. O modo de teste deixa qualquer pessoa ler e apagar os dados; a proteção do portal entra no `firebase deploy`.
+   6. Clique em **Criar**.
+4. **App web:** abra **Configurações do projeto** (ícone de engrenagem), desça até **Seus apps** e clique no ícone `</>`. Registre o app sem Hosting e copie o bloco `firebaseConfig`. Cole no Claude ou em `public/firebase-config.js`.
+5. **Publicar pelo navegador (sem instalar nada):**
+   1. Abra shell.cloud.google.com com o mesmo Gmail.
+   2. Faça upload do zip desta pasta pelo menu ⋮ e depois **Upload**.
+   3. Rode, uma linha por vez:
+      ```
+      unzip portal-corretores.zip && cd portal-corretores
+      firebase login --no-localhost
+      firebase use --add
+      firebase deploy
+      ```
+   4. Em `firebase use --add`, escolha `aguasdovale-portal`. Quando pedir um apelido, digite `default`.
+6. **Virar admin:**
+   1. Abra `https://aguasdovale-portal.web.app` e crie a sua conta.
+   2. No Console, vá em **Firestore** e abra `users` e depois o seu documento.
+   3. Mude `role` para `admin` e `ativo` para `true` (tipo boolean).
+   4. Recarregue o site.
+7. **Primeiro uso:**
+   1. Na aba Admin, clique em **Criar empreendimentos padrão**.
+   2. Confira as regras do Paraíso Prime.
+   3. Importe os lotes.
+   4. Aprove os corretores.
+
+Para atualizar o site depois, rode `firebase deploy` de novo no Cloud Shell.
+
+## Testes
+
+```
+node --test regras.test.mjs
+```
