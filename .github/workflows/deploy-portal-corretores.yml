@@ -1,0 +1,92 @@
+name: Deploy broker portal
+
+# Pull request touching the portal -> tests + Firebase Hosting preview channel (link posted on the PR).
+# Merge to main (or manual run) -> tests + live deploy of hosting and Firestore rules.
+# Requires the repository secret FIREBASE_SERVICE_ACCOUNT_AGUASDOVALE_PORTAL (service account JSON).
+
+on:
+  pull_request:
+    paths:
+      - "apps/portal-corretores/**"
+      - ".github/workflows/deploy-portal-corretores.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/portal-corretores/**"
+      - ".github/workflows/deploy-portal-corretores.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-corretores-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_DIR: apps/portal-corretores
+  FIREBASE_PROJECT: aguasdovale-portal
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Business rule and view tests
+        working-directory: ${{ env.APP_DIR }}
+        run: node --test regras.test.mjs lotes-view.test.mjs
+
+  preview:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Deploy preview channel (hosting only; uses the production database)
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AGUASDOVALE_PORTAL }}
+          projectId: ${{ env.FIREBASE_PROJECT }}
+          entryPoint: ${{ env.APP_DIR }}
+          expires: 7d
+
+  live:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Write service account credentials
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AGUASDOVALE_PORTAL }}
+        run: |
+          umask 077
+          printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Deploy hosting and Firestore rules
+        working-directory: ${{ env.APP_DIR }}
+        run: npx --yes firebase-tools@13 deploy --only hosting,firestore:rules --project "$FIREBASE_PROJECT" --non-interactive
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
