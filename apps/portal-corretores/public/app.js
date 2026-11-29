@@ -9,8 +9,8 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { EMP_PADRAO, fmtBRL, num, simular, calcComissao, cpfValido, preencherModelo, idLote } from './regras.js';
-import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste } from './lotes-view.js';
-import { svgMapa, pngMapa } from './mapa-pp.js';
+import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
+import { svgMapa, pngMapa, LOTES_PP, chaveLote } from './mapa-pp.js';
 const LOGOS = {
   'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
   'aguas-do-vale': ['img/logo-aguas-do-vale.jpg', 'Condomínio Águas do Vale', 560, 276]
@@ -693,6 +693,12 @@ VIEWS.admin = async (v) => {
   ${S.empId ? `<div class="card"><h2>Importar / atualizar lotes</h2>
     <p class="mut">Uma linha por lote: <code>quadra;lote;area;preco;status</code> (status: disponivel, reservado ou vendido). Pode colar direto do Google Sheets (colunas separadas por tab). Preço vazio aparece como "Preço a confirmar". Para ajustar um lote só, toque nele na aba Disponibilidade e use "Editar lote".</p>
     <textarea id="csv" placeholder="A;1;360;89900;disponivel"></textarea><button id="imp">Importar</button></div>
+  ${S.empId === 'paraiso-prime' ? `<div class="card"><h2>Tabela de vendas oficial (colar do Excel)</h2>
+    <p class="mut">Abra a planilha "TABELA GERAL", selecione as linhas dos lotes (da coluna QUADRA até "COM ANUAIS" de 10 anos), copie e cole abaixo. Cabeçalhos são ignorados.
+    Os lotes da tabela ficam <b>disponíveis</b> com preço, entrada e parcelas oficiais. Lotes com reserva ativa não mudam de situação.</p>
+    <textarea id="tabela-vendas" placeholder="A1	2	450	90	40500	2700	37800	673,33	590	1000	468,67	388	800"></textarea>
+    <label><input type="checkbox" id="ausentes-vendidos" style="width:auto" checked> Marcar como <b>vendido</b> todo lote do mapa que não estiver na tabela</label>
+    <button id="imp-tabela">Importar tabela de vendas</button></div>` : ''}
   <div class="card"><h2>Regras do empreendimento</h2><form id="fc"><div class="grid">
     <label>Nome<input name="nome" value="${esc(c.nome)}"></label>
     <label>Visível aos corretores<select name="ativo"><option value="true" ${c.ativo ? 'selected' : ''}>Sim</option><option value="false" ${c.ativo ? '' : 'selected'}>Não</option></select></label>
@@ -759,6 +765,41 @@ VIEWS.admin = async (v) => {
       });
       toast(`Lead enviado para ${nomeDe(corretorUid)}`);
       e.target.reset();
+    } catch (err) { falha(err); }
+  };
+  if ($('#imp-tabela')) $('#imp-tabela').onclick = async () => {
+    const linhas = lerTabelaVendas($('#tabela-vendas').value);
+    if (!linhas.length) return toast('Nenhuma linha de lote reconhecida. Copie a partir da coluna QUADRA.', true);
+    const atuais = new Map(S.lotes.filter((l) => l.emp === S.empId).map((l) => [chaveLote(l.quadra, l.lote), l]));
+    const naTabela = new Set(linhas.map((l) => chaveLote(l.quadra, l.lote)));
+    const ausentes = $('#ausentes-vendidos').checked ? LOTES_PP.filter((p) => !naTabela.has(`${p.q}-${p.n}`)) : [];
+    const reservaMantida = (k) => atuais.get(k)?.status === 'reservado';
+    const nVend = ausentes.filter((p) => !reservaMantida(`${p.q}-${p.n}`)).length;
+    if (!confirm(`${linhas.length} lote(s) ficarão disponíveis com a tabela oficial${ausentes.length ? ` e ${nVend} lote(s) serão marcados como VENDIDOS` : ''}. Confirmar?`)) return;
+    const ops = [];
+    let mantidas = 0;
+    for (const l of linhas) {
+      const k = chaveLote(l.quadra, l.lote);
+      const atual = atuais.get(k);
+      const novo = { emp: S.empId, quadra: l.quadra, lote: atual?.lote ?? l.lote, area: l.area, preco: l.preco, tabela: l.tabela };
+      if (reservaMantida(k)) mantidas++; else novo.status = 'disponivel';
+      ops.push([atual?.id || idLote(S.empId, l.quadra, l.lote), novo]);
+    }
+    for (const p of ausentes) {
+      const k = `${p.q}-${p.n}`;
+      if (reservaMantida(k)) { mantidas++; continue; }
+      const atual = atuais.get(k);
+      ops.push([atual?.id || idLote(S.empId, p.q, String(p.n)),
+        atual ? { status: 'vendido', reservaPor: null, reservaAte: null } : { emp: S.empId, quadra: p.q, lote: String(p.n), area: 0, preco: 0, status: 'vendido' }]);
+    }
+    try {
+      for (let i = 0; i < ops.length; i += 400) {
+        const b = writeBatch(db);
+        ops.slice(i, i + 400).forEach(([id, d]) => b.set(doc(db, 'lotes', id), d, { merge: true }));
+        await b.commit();
+      }
+      toast(`Tabela importada: ${linhas.length} disponíveis, ${nVend} vendidos${mantidas ? `, ${mantidas} reserva(s) mantida(s)` : ''}.`);
+      $('#tabela-vendas').value = '';
     } catch (err) { falha(err); }
   };
   if ($('#imp')) $('#imp').onclick = async () => {
