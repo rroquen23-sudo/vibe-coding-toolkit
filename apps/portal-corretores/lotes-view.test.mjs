@@ -86,3 +86,18 @@ test('tabela oficial: lê linhas coladas do Excel e o cartão usa os valores del
   assert.match(html, /388,00/);
   assert.doesNotMatch(html, /180 meses/);
 });
+
+test('plano da tabela: disponíveis, vendidos e reservas mantidas', async () => {
+  const { planejarTabelaPP } = await import('./public/mapa-pp.js');
+  const linhas = [{ quadra: 'A1', lote: '2', area: 450, preco: 40500, tabela: { entrada: 2700, planos: [] } },
+    { quadra: 'A1', lote: '3', area: 450, preco: 40500, tabela: { entrada: 2700, planos: [] } }];
+  const atuais = [{ id: 'old', quadra: 'A1', lote: '03', status: 'reservado' }, { id: 'v', quadra: 'D8', lote: '5', status: 'disponivel' },
+    { id: 'r', quadra: 'C1', lote: '1', status: 'reservado' }];
+  const { ops, resumo } = planejarTabelaPP(linhas, atuais);
+  assert.deepEqual(resumo, { disponiveis: 1, vendidos: 411, reservasMantidas: 2 });
+  const porId = new Map(ops);
+  assert.equal(porId.get('old').status, undefined);
+  assert.equal(porId.get('old').lote, '03');
+  assert.equal(porId.get('v').status, 'vendido');
+  assert.ok(!porId.has('r'));
+});

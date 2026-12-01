@@ -10,7 +10,7 @@ import {
 import { firebaseConfig } from './firebase-config.js';
 import { EMP_PADRAO, fmtBRL, num, simular, calcComissao, cpfValido, preencherModelo, idLote } from './regras.js';
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
-import { svgMapa, pngMapa, LOTES_PP, chaveLote } from './mapa-pp.js';
+import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
 const LOGOS = {
   'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
   'aguas-do-vale': ['img/logo-aguas-do-vale.jpg', 'Condomínio Águas do Vale', 560, 276]
@@ -770,35 +770,16 @@ VIEWS.admin = async (v) => {
   if ($('#imp-tabela')) $('#imp-tabela').onclick = async () => {
     const linhas = lerTabelaVendas($('#tabela-vendas').value);
     if (!linhas.length) return toast('Nenhuma linha de lote reconhecida. Copie a partir da coluna QUADRA.', true);
-    const atuais = new Map(S.lotes.filter((l) => l.emp === S.empId).map((l) => [chaveLote(l.quadra, l.lote), l]));
-    const naTabela = new Set(linhas.map((l) => chaveLote(l.quadra, l.lote)));
-    const ausentes = $('#ausentes-vendidos').checked ? LOTES_PP.filter((p) => !naTabela.has(`${p.q}-${p.n}`)) : [];
-    const reservaMantida = (k) => atuais.get(k)?.status === 'reservado';
-    const nVend = ausentes.filter((p) => !reservaMantida(`${p.q}-${p.n}`)).length;
-    if (!confirm(`${linhas.length} lote(s) ficarão disponíveis com a tabela oficial${ausentes.length ? ` e ${nVend} lote(s) serão marcados como VENDIDOS` : ''}. Confirmar?`)) return;
-    const ops = [];
-    let mantidas = 0;
-    for (const l of linhas) {
-      const k = chaveLote(l.quadra, l.lote);
-      const atual = atuais.get(k);
-      const novo = { emp: S.empId, quadra: l.quadra, lote: atual?.lote ?? l.lote, area: l.area, preco: l.preco, tabela: l.tabela };
-      if (reservaMantida(k)) mantidas++; else novo.status = 'disponivel';
-      ops.push([atual?.id || idLote(S.empId, l.quadra, l.lote), novo]);
-    }
-    for (const p of ausentes) {
-      const k = `${p.q}-${p.n}`;
-      if (reservaMantida(k)) { mantidas++; continue; }
-      const atual = atuais.get(k);
-      ops.push([atual?.id || idLote(S.empId, p.q, String(p.n)),
-        atual ? { status: 'vendido', reservaPor: null, reservaAte: null } : { emp: S.empId, quadra: p.q, lote: String(p.n), area: 0, preco: 0, status: 'vendido' }]);
-    }
+    const { ops, resumo } = planejarTabelaPP(linhas, S.lotes.filter((l) => l.emp === S.empId),
+      { emp: S.empId, marcarAusentes: $('#ausentes-vendidos').checked });
+    if (!confirm(`${resumo.disponiveis} lote(s) ficarão disponíveis com a tabela oficial${resumo.vendidos ? ` e ${resumo.vendidos} lote(s) serão marcados como VENDIDOS` : ''}${resumo.reservasMantidas ? ` (${resumo.reservasMantidas} reserva(s) mantida(s))` : ''}. Confirmar?`)) return;
     try {
       for (let i = 0; i < ops.length; i += 400) {
         const b = writeBatch(db);
         ops.slice(i, i + 400).forEach(([id, d]) => b.set(doc(db, 'lotes', id), d, { merge: true }));
         await b.commit();
       }
-      toast(`Tabela importada: ${linhas.length} disponíveis, ${nVend} vendidos${mantidas ? `, ${mantidas} reserva(s) mantida(s)` : ''}.`);
+      toast(`Tabela importada: ${resumo.disponiveis} disponíveis, ${resumo.vendidos} vendidos${resumo.reservasMantidas ? `, ${resumo.reservasMantidas} reserva(s) mantida(s)` : ''}.`);
       $('#tabela-vendas').value = '';
     } catch (err) { falha(err); }
   };

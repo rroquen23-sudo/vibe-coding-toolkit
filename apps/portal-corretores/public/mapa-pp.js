@@ -1,6 +1,7 @@
 // Mapa do Condomínio Paraíso Prime (fases 1 e 2 juntas), sobre a planta oficial em img/mapa-paraiso-prime.jpg (1280×692).
 // Cada quadra: caixa medida na planta + ordem dos lotes por coluna (de cima para baixo).
 import { esc } from './lotes-view.js';
+import { idLote } from './regras.js';
 
 export const MAPA_PP = { src: 'img/mapa-paraiso-prime.jpg', w: 1280, h: 692 };
 
@@ -96,4 +97,35 @@ export async function pngMapa(lotes, titulo) {
   g.fillStyle = '#585858'; g.font = "14px 'Segoe UI', Arial, sans-serif";
   g.fillText(`Atualizado em ${new Date().toLocaleDateString('pt-BR')} · sujeito a confirmação pela incorporadora`, 380, y);
   return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
+}
+
+// Plano de gravação da tabela oficial (usado pelo Admin e pela importação automática do GitHub).
+// linhas: saída de lerTabelaVendas; atuais: lotes do PP já gravados ({ id, quadra, lote, status }).
+// Lotes da tabela -> disponíveis com valores oficiais; demais lotes do mapa -> vendidos (se marcarAusentes).
+// Lote com reserva ativa nunca muda de situação.
+export function planejarTabelaPP(linhas, atuais, { emp = 'paraiso-prime', marcarAusentes = true } = {}) {
+  const porChave = new Map(atuais.map((l) => [chaveLote(l.quadra, l.lote), l]));
+  const naTabela = new Set(linhas.map((l) => chaveLote(l.quadra, l.lote)));
+  const reservado = (k) => porChave.get(k)?.status === 'reservado';
+  const ops = [];
+  const resumo = { disponiveis: 0, vendidos: 0, reservasMantidas: 0 };
+  for (const l of linhas) {
+    const k = chaveLote(l.quadra, l.lote);
+    const atual = porChave.get(k);
+    const novo = { emp, quadra: l.quadra, lote: atual?.lote ?? l.lote, area: l.area, preco: l.preco, tabela: l.tabela };
+    if (reservado(k)) resumo.reservasMantidas++; else { novo.status = 'disponivel'; resumo.disponiveis++; }
+    ops.push([atual?.id || idLote(emp, l.quadra, l.lote), novo]);
+  }
+  if (marcarAusentes) {
+    for (const p of LOTES_PP) {
+      const k = `${p.q}-${p.n}`;
+      if (naTabela.has(k)) continue;
+      if (reservado(k)) { resumo.reservasMantidas++; continue; }
+      const atual = porChave.get(k);
+      ops.push([atual?.id || idLote(emp, p.q, String(p.n)),
+        atual ? { status: 'vendido', reservaPor: null, reservaAte: null } : { emp, quadra: p.q, lote: String(p.n), area: 0, preco: 0, status: 'vendido' }]);
+      resumo.vendidos++;
+    }
+  }
+  return { ops, resumo };
 }
