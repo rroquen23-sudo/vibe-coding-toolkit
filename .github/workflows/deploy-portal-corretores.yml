@@ -41,7 +41,7 @@ jobs:
           node-version: "24"
       - name: Business rule and view tests
         working-directory: ${{ env.APP_DIR }}
-        run: node --test regras.test.mjs lotes-view.test.mjs tools/tabela-cripto.test.mjs
+        run: node --test regras.test.mjs lotes-view.test.mjs simulador.test.mjs tools/tabela-cripto.test.mjs
 
   preview:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository

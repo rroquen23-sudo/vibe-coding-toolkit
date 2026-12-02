@@ -8,9 +8,10 @@ import {
   getDocs, onSnapshot, writeBatch, runTransaction, serverTimestamp, Timestamp
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { EMP_PADRAO, fmtBRL, num, simular, calcComissao, cpfValido, preencherModelo, idLote } from './regras.js';
+import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLote } from './regras.js';
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
 import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
+import { planosDoLote, descontoLiberado, calcularSimulacao } from './simulador.js';
 const LOGOS = {
   'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
   'aguas-do-vale': ['img/logo-aguas-do-vale.jpg', 'Condomínio Águas do Vale', 560, 276]
@@ -464,41 +465,210 @@ function formDesconto(l) {
 }
 
 // ---------- simulador ----------
-VIEWS.simulador = (v) => {
-  const c = cfg();
-  const disp = S.lotes.filter((l) => l.status !== 'vendido');
-  v.innerHTML = `<div class="card"><h2>Simulador · ${esc(c.nome)}</h2>
-  <form id="fs"><div class="grid">
-    <label>Lote<select name="lote"><option value="">Valor manual</option>
-      ${disp.map((l) => `<option value="${l.id}" ${S.simLote === l.id ? 'selected' : ''}>Q${esc(l.quadra)} L${esc(l.lote)} — ${fmtBRL(l.preco)}</option>`).join('')}</select></label>
-    <label>Valor do lote (R$)<input name="preco" inputmode="decimal"></label>
-    <label>Desconto %<input name="descontoPct" inputmode="decimal" value="0"></label>
-    <label>Desconto R$<input name="descontoValor" inputmode="decimal" value="0"></label>
-    <label>Plano<select name="plano"><option value="parcelado">À vista parcelado (até ${c.parcelasSemJurosMax}x sem juros)</option>
-      <option value="financiado">Financiado</option><option value="avista">À vista</option></select></label>
-    <label>Entrada (R$)<input name="entrada" inputmode="decimal"></label>
-    <label>Nº de parcelas<input name="parcelas" type="number" min="1" value="${c.parcelasSemJurosMax}"></label>
-  </div></form><div id="res"></div></div>`;
-  const f = $('#fs');
-  const calc = () => {
-    const d = dados(f);
-    const l = S.lotes.find((x) => x.id === d.lote);
-    if (l && document.activeElement !== f.preco) f.preco.value = l.preco;
-    let parcelas = num(d.parcelas);
-    if (d.plano === 'parcelado') parcelas = Math.min(parcelas || c.parcelasSemJurosMax, c.parcelasSemJurosMax);
-    const r = simular({ ...d, preco: f.preco.value, parcelas, cfg: c });
-    const txt = `Simulação ${c.nome}${l ? ` — Q${l.quadra} L${l.lote}` : ''}
-Valor final: ${fmtBRL(r.valorFinal)}
-Entrada: ${fmtBRL(r.entrada)} (mínimo ${c.entradaMinPct}% = ${fmtBRL(r.entradaMin)})
-${r.parcelas ? `Saldo: ${fmtBRL(r.saldo)} em ${r.parcelas}x de ${fmtBRL(r.parcela)}` : 'Pagamento à vista'}
-Total: ${fmtBRL(r.total)}
-*Simulação sujeita à aprovação da incorporadora.${c.notaReajuste ? `\n*${c.notaReajuste}` : ''}`;
-    $('#res').innerHTML = `${r.entradaOk ? '' : `<p class="tag vendido">Entrada abaixo do mínimo de ${c.entradaMinPct}% (${fmtBRL(r.entradaMin)})</p>`}
-      <pre>${esc(txt)}</pre><button class="sec" id="cp">Copiar para o cliente</button>`;
-    $('#cp').onclick = () => copiar(txt);
+// O corretor escolhe lote (mapa), plano (cartões) e degrau de entrada; o desconto vem da régua do Admin
+// ou de uma condição especial aprovada. Nunca há campo livre de desconto.
+const nomePlano = (id, c) => id === 'avista' ? 'À vista' : id === 'parcelado' ? `${c.parcelasSemJurosMax}x sem juros` : `${String(id).slice(1)}x`;
+const pctTxt = (v) => `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+
+function textoProposta(r, l, c) {
+  const linhas = [`PROPOSTA — ${c.nome}`, `Quadra ${l.quadra} · Lote ${l.lote} · ${l.area} m²`, `Valor de tabela: ${fmtBRL(r.preco)}`];
+  if (r.desconto) linhas.push(`Condição: −${pctTxt(r.desconto)} → ${fmtBRL(r.valorFinal)}`);
+  linhas.push(`Plano: ${nomePlano(r.plano, c)}`);
+  if (r.plano === 'avista') linhas.push(`Pagamento único: ${fmtBRL(r.total)}`);
+  else {
+    linhas.push(`Entrada: ${fmtBRL(r.entrada)} (${pctTxt(r.entradaPct)})`);
+    linhas.push(`${r.parcelas}x de ${fmtBRL(r.parcelaSem)}${r.plano.startsWith('f') ? ' (sem anuais)' : ''}`);
+    if (r.parcelaCom) linhas.push(`ou ${r.parcelas}x de ${fmtBRL(r.parcelaCom)} + ${r.nAnuais} anuais de ${fmtBRL(r.anual)}`);
+  }
+  const validade = new Date(Date.now() + num(c.validadePropostaDias || 3) * 864e5).toLocaleDateString('pt-BR');
+  linhas.push(`Corretor: ${meuNome()}`, `Válida até ${validade}. Sujeita à aprovação da incorporadora.`);
+  if (c.notaReajuste) linhas.push(c.notaReajuste);
+  return { texto: linhas.join('\n'), validade };
+}
+
+async function imagemProposta(r, l, c) {
+  const W = 1080, H = 1350, k = 1;
+  const cv = Object.assign(document.createElement('canvas'), { width: W * k, height: H * k });
+  const g = cv.getContext('2d');
+  const cor = getComputedStyle(document.body).getPropertyValue('--emp-cor-esc').trim() || '#3b2a5a';
+  const fonte = (peso, px) => `${peso} ${px}px 'Segoe UI', Arial, sans-serif`;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = cor; g.fillRect(0, 0, W, 230);
+  if (LOGOS[S.empId]) {
+    try {
+      const img = new Image(); img.src = LOGOS[S.empId][0]; await img.decode();
+      g.fillStyle = '#fff'; g.beginPath(); g.roundRect(60, 40, 320, 150, 18); g.fill();
+      const h = 130, w = Math.min(300, (img.width / img.height) * h); g.drawImage(img, 60 + (320 - w) / 2, 50, w, h);
+    } catch { /* sem logo: segue só com texto */ }
+  }
+  g.fillStyle = '#fff'; g.font = fonte(800, 56); g.textAlign = 'right'; g.fillText('Proposta', W - 60, 110);
+  g.font = fonte(600, 30); g.fillText(c.nome, W - 60, 160); g.textAlign = 'left';
+  let y = 320;
+  g.fillStyle = '#181818'; g.font = fonte(800, 52); g.fillText(`Quadra ${l.quadra} · Lote ${l.lote}`, 60, y);
+  g.fillStyle = '#585858'; g.font = fonte(400, 32); g.fillText(`${l.area} m² · valor de tabela ${fmtBRL(r.preco)}`, 60, y += 56);
+  if (r.desconto) { g.fillStyle = '#1f7a4d'; g.font = fonte(700, 34); g.fillText(`Condição especial: −${pctTxt(r.desconto)} → ${fmtBRL(r.valorFinal)}`, 60, y += 64); }
+  g.fillStyle = cor; g.font = fonte(700, 36); g.fillText(nomePlano(r.plano, c), 60, y += 90);
+  g.fillStyle = '#181818';
+  if (r.plano === 'avista') { g.font = fonte(800, 88); g.fillText(fmtBRL(r.total), 60, y += 110); } else {
+    g.font = fonte(400, 34); g.fillText(`Entrada ${fmtBRL(r.entrada)} (${pctTxt(r.entradaPct)})`, 60, y += 60);
+    g.font = fonte(800, 88); g.fillText(`${r.parcelas}x ${fmtBRL(r.parcelaSem)}`, 60, y += 115);
+    if (r.plano.startsWith('f')) { g.font = fonte(400, 28); g.fillStyle = '#585858'; g.fillText('sem parcelas anuais', 60, y += 40); }
+    if (r.parcelaCom) {
+      g.fillStyle = '#181818'; g.font = fonte(700, 44); g.fillText(`ou ${r.parcelas}x ${fmtBRL(r.parcelaCom)}`, 60, y += 80);
+      g.font = fonte(400, 30); g.fillStyle = '#585858'; g.fillText(`+ ${r.nAnuais} parcelas anuais de ${fmtBRL(r.anual)}`, 60, y += 44);
+    }
+  }
+  const { validade } = textoProposta(r, l, c);
+  const quebrar = (txt, x, y0, larg, alt) => {
+    let linha = ''; let yy = y0;
+    for (const p of String(txt).split(' ')) {
+      if (g.measureText(`${linha}${p} `).width > larg && linha) { g.fillText(linha.trim(), x, yy); linha = ''; yy += alt; }
+      linha += `${p} `;
+    }
+    g.fillText(linha.trim(), x, yy); return yy;
   };
-  f.oninput = calc;
-  calc();
+  g.fillStyle = '#f5f7f8'; g.fillRect(0, H - 300, W, 300);
+  g.fillStyle = '#181818'; g.font = fonte(700, 30); g.fillText(`Corretor: ${meuNome()}`, 60, H - 240);
+  g.font = fonte(400, 26); g.fillStyle = '#585858';
+  g.fillText(`Válida até ${validade} · sujeita à aprovação da incorporadora`, 60, H - 196);
+  quebrar(c.notaReajuste || '', 60, H - 150, W - 120, 34);
+  return new Promise((ok) => cv.toBlob(ok, 'image/png'));
+}
+
+async function registrarProposta(r, l) {
+  try {
+    await addDoc(collection(db, 'propostas'), {
+      ...base(), loteId: l.id, quadra: l.quadra, lote: l.lote, plano: r.plano, preco: r.preco, desconto: r.desconto,
+      especial: !!r.especial, valorFinal: r.valorFinal, entrada: r.entrada ?? null, parcelas: r.parcelas || 0, parcela: r.parcelaSem || 0
+    });
+  } catch (e) { console.warn('registro da proposta falhou', e.code); }
+}
+
+function formCondicaoEspecial(l, r) {
+  abrirModal(`<h2>Condição especial · Q${esc(l.quadra)} L${esc(l.lote)}</h2>
+    <p class="mut">A equipe recebe esta simulação (${esc(nomePlano(r.plano, cfg()))}${r.plano === 'avista' ? '' : `, entrada ${pctTxt(r.entradaPct)}`}) e aprova ou recusa. Aprovada, a condição aparece aqui no simulador por ${cfg().validadeCondicaoHoras || 48}h.</p>
+    <form id="fe"><label>Desconto total pedido (%)<input name="desconto" required inputmode="decimal" placeholder="${pctTxt(Math.max(r.desconto + 1, 1))}"></label>
+    <label>Cliente<input name="cliente" required></label><label>Por que este cliente merece a condição?<textarea name="motivo" required></textarea></label>
+    <button>Enviar para aprovação</button></form>`, (d) => {
+    $('#fe', d).onsubmit = async (e) => {
+      e.preventDefault();
+      const f = dados(e.target);
+      await addDoc(collection(db, 'solicitacoes'), {
+        ...base(), tipo: 'desconto', loteId: l.id, quadra: l.quadra, lote: l.lote, preco: l.preco, tipoDesconto: 'pct', desconto: num(f.desconto),
+        cliente: f.cliente, motivo: f.motivo, plano: r.plano, entradaPct: r.entradaPct ?? null, status: 'pendente'
+      }).then(() => { toast('Pedido enviado. Você verá a resposta aqui no simulador.'); fecharModal(); }).catch(falha);
+    };
+  });
+}
+
+VIEWS.simulador = async (v) => {
+  const c = cfg();
+  const sel = S.lotes.filter((l) => l.emp === S.empId && num(l.preco) > 0
+    && (l.status === 'disponivel' || (l.status === 'reservado' && (isAdmin() || l.reservaPor === S.user.uid))));
+  let especiais = [];
+  try {
+    const snap = await getDocs(isAdmin() ? query(collection(db, 'solicitacoes'), where('status', '==', 'aprovada'))
+      : query(collection(db, 'solicitacoes'), where('corretorUid', '==', S.user.uid)));
+    especiais = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .filter((x) => x.status === 'aprovada' && x.emp === S.empId && x.tipoDesconto === 'pct' && dt(x.validoAte) > Date.now());
+  } catch (e) { console.warn('condições especiais indisponíveis', e.code); }
+  S.sim ||= { plano: null, entradaPct: null, entradaValor: undefined };
+  v.innerHTML = `<h1 class="tit-pag">Simulador</h1>
+  <div class="card"><div class="linha" style="justify-content:space-between"><h2>1. Escolha o lote</h2>
+    <label class="sel-lote">Lote<select id="sim-lote"><option value="">Selecione…</option>
+      ${sel.map((l) => `<option value="${l.id}" ${S.simLote === l.id ? 'selected' : ''}>Quadra ${esc(l.quadra)} · Lote ${esc(l.lote)} — ${fmtBRL(l.preco)}</option>`).join('')}</select></label></div>
+    ${S.empId === 'paraiso-prime' ? `<p class="mut legenda-mapa"><span class="lg disp"></span> Toque num lote verde para simular</p>
+      <div class="mapa-wrap">${svgMapa(S.lotes.filter((l) => l.emp === S.empId), S.user.uid)}</div>` : ''}
+  </div><div id="sim-corpo"></div>`;
+  const marcar = () => v.querySelectorAll('.mapa-pp [data-id]').forEach((el) => el.classList.toggle('sel', el.dataset.id === S.simLote));
+  const escolher = (id) => { S.simLote = id; S.sim.plano = null; $('#sim-lote').value = id || ''; marcar(); desenhar(); };
+  $('#sim-lote').onchange = (e) => escolher(e.target.value);
+  v.querySelectorAll('.mapa-pp [data-id]').forEach((el) => (el.onclick = () => {
+    if (sel.some((l) => l.id === el.dataset.id)) escolher(el.dataset.id);
+    else toast('Este lote não está disponível para simulação.');
+  }));
+
+  function desenhar() {
+    const corpo = $('#sim-corpo');
+    const l = sel.find((x) => x.id === S.simLote);
+    if (!l) { corpo.innerHTML = '<div class="card"><p class="mut">Escolha um lote no mapa ou na lista para começar.</p></div>'; return; }
+    const planos = planosDoLote(l, c);
+    if (!planos.some((p) => p.id === S.sim.plano)) S.sim.plano = planos.find((p) => p.id.startsWith('f'))?.id || planos[0].id;
+    const esp = especiais.filter((x) => x.loteId === l.id).sort((a, b) => b.desconto - a.desconto)[0];
+    const args = { lote: l, cfg: c, especialPct: esp ? num(esp.desconto) : 0 };
+    const entradaArgs = S.sim.entradaValor !== undefined ? { entradaValor: S.sim.entradaValor } : { entradaPct: S.sim.entradaPct ?? c.entradaMinPct };
+    const r = calcularSimulacao({ ...args, plano: S.sim.plano, ...entradaArgs });
+    const degraus = (c.degrausEntrada || [c.entradaMinPct]).filter((d) => d >= c.entradaMinPct);
+    const proxima = S.sim.plano.startsWith('f') && (c.reguaEntrada || []).filter((d) => d.pct > r.descontoAuto).sort((a, b) => a.min - b.min)[0];
+    const cabecalho = (p) => {
+      const x = calcularSimulacao({ ...args, plano: p.id, ...entradaArgs });
+      return p.id === 'avista' ? fmtBRL(x.total) : `${x.parcelas}x ${fmtBRL(x.parcelaSem)}`;
+    };
+    const financiados = planos.filter((p) => p.id !== 'avista').map((p) => [p, calcularSimulacao({ ...args, plano: p.id, ...entradaArgs })]);
+    corpo.innerHTML = `
+    <div class="card"><h2>2. Plano · Quadra ${esc(l.quadra)} · Lote ${esc(l.lote)}</h2>
+      <p class="mut">${esc(l.area)} m² · valor de tabela ${fmtBRL(l.preco)}${l.status === 'reservado' ? ' · <span class="sitl meu">Reservado para você</span>' : ''}</p>
+      <div class="planos-sim" role="radiogroup" aria-label="Plano">
+        ${planos.map((p) => `<button type="button" role="radio" aria-checked="${p.id === S.sim.plano}" class="plano-card" data-plano="${p.id}">
+          <span class="pn">${esc(p.nome)}</span><span class="pv">${cabecalho(p)}</span>
+          ${num(descontoLiberado({ plano: p.id, entradaPct: S.sim.entradaPct ?? c.entradaMinPct, cfg: c })) > 0 ? `<span class="pd">−${pctTxt(descontoLiberado({ plano: p.id, entradaPct: S.sim.entradaPct ?? c.entradaMinPct, cfg: c }))}</span>` : ''}
+        </button>`).join('')}
+      </div>
+      ${S.sim.plano !== 'avista' ? `<h3>3. Entrada</h3>
+      <div class="filtros degraus" role="radiogroup" aria-label="Entrada">
+        ${degraus.map((d) => `<button type="button" role="radio" data-degrau="${d}" class="${S.sim.entradaValor === undefined && (S.sim.entradaPct ?? c.entradaMinPct) === d ? 'ativo' : ''}" aria-checked="${S.sim.entradaValor === undefined && (S.sim.entradaPct ?? c.entradaMinPct) === d}">${pctTxt(d)}${d === c.entradaMinPct ? ' (mínimo)' : ''}</button>`).join('')}
+        <label class="outro-valor">Outro valor (R$)<input id="sim-outro" inputmode="decimal" value="${S.sim.entradaValor ?? ''}" placeholder="mín. ${fmtBRL(r.entradaMin)}"></label>
+      </div>
+      ${r.entradaAjustada ? `<p class="aviso">Entrada abaixo do mínimo de ${pctTxt(c.entradaMinPct)}: ajustada para ${fmtBRL(r.entradaMin)}.</p>` : ''}
+      ${proxima ? `<p class="dica">💡 Com entrada de ${pctTxt(proxima.min)} o cliente ganha −${pctTxt(proxima.pct)} no valor do lote.</p>` : ''}` : ''}
+    </div>
+    <div class="card resultado-sim">
+      <div class="linha" style="justify-content:space-between"><h2>Resultado</h2>
+        <span class="sitl ${r.oficial ? 'disponivel' : 'reservado'}">${r.oficial ? 'Valores da tabela oficial' : 'Estimativa · sujeita à aprovação'}</span></div>
+      ${r.desconto ? `<p class="cond ${r.especial ? 'esp' : ''}">${r.especial ? `Condição especial aprovada: −${pctTxt(r.desconto)} (até ${dtFmt(esp.validoAte)})` : `Condição liberada: −${pctTxt(r.desconto)}`}</p>` : ''}
+      <dl class="res-grid">
+        <dt>Valor de tabela</dt><dd>${fmtBRL(r.preco)}</dd>
+        ${r.desconto ? `<dt>Valor com condição</dt><dd>${fmtBRL(r.valorFinal)}</dd>` : ''}
+        ${r.plano === 'avista' ? `<dt>Pagamento único</dt><dd class="big">${fmtBRL(r.total)}</dd>` : `
+        <dt>Entrada</dt><dd>${fmtBRL(r.entrada)} <small>(${pctTxt(r.entradaPct)})</small></dd>
+        <dt>${r.parcelas}x ${r.plano.startsWith('f') ? 'sem anuais' : ''}</dt><dd class="big">${fmtBRL(r.parcelaSem)}</dd>
+        ${r.parcelaCom ? `<dt>${r.parcelas}x com anuais</dt><dd>${fmtBRL(r.parcelaCom)} <small>+ ${r.nAnuais} anuais de ${fmtBRL(r.anual)}</small></dd>` : ''}
+        <dt>Total</dt><dd>${fmtBRL(r.total)}${r.totalCom ? ` <small>· com anuais ${fmtBRL(r.totalCom)}</small>` : ''}</dd>`}
+      </dl>
+      ${financiados.length > 1 && r.plano !== 'avista' ? `<h3>Comparar planos (mesma entrada)</h3><div class="tab-wrap"><table class="comp">
+        <tr><th>Plano</th><th>Parcela</th><th>Com anuais</th><th>Total</th></tr>
+        ${financiados.map(([p, x]) => `<tr class="${p.id === S.sim.plano ? 'atual' : ''}"><td>${esc(p.nome)}</td><td>${fmtBRL(x.parcelaSem)}</td>
+          <td>${x.parcelaCom ? fmtBRL(x.parcelaCom) : '—'}</td><td>${fmtBRL(x.total)}</td></tr>`).join('')}</table></div>` : ''}
+      <p class="nota-reajuste">${rodapeReajuste(c)}</p>
+      <div class="linha acoes-sim">
+        <button type="button" id="sim-img">Enviar proposta (imagem)</button>
+        <button type="button" class="sec" id="sim-txt">Copiar texto</button>
+        <button type="button" class="sec" id="sim-esp">Pedir condição especial</button>
+        ${l.status === 'disponivel' ? '<button type="button" class="sec" id="sim-res">Reservar este lote</button>' : ''}
+      </div>
+    </div>`;
+    corpo.querySelectorAll('[data-plano]').forEach((b) => (b.onclick = () => { S.sim.plano = b.dataset.plano; desenhar(); }));
+    corpo.querySelectorAll('[data-degrau]').forEach((b) => (b.onclick = () => { S.sim.entradaPct = Number(b.dataset.degrau); S.sim.entradaValor = undefined; desenhar(); }));
+    const outro = $('#sim-outro');
+    if (outro) outro.onchange = () => { S.sim.entradaValor = outro.value.trim() ? num(outro.value) : undefined; desenhar(); };
+    $('#sim-txt').onclick = () => { copiar(textoProposta(r, l, c).texto); registrarProposta(r, l); };
+    $('#sim-esp').onclick = () => formCondicaoEspecial(l, r);
+    if ($('#sim-res')) $('#sim-res').onclick = () => formReserva(l);
+    $('#sim-img').onclick = async () => {
+      try {
+        const blob = await imagemProposta(r, l, c);
+        const arq = new File([blob], `proposta-Q${l.quadra}-L${l.lote}.png`, { type: 'image/png' });
+        registrarProposta(r, l);
+        if (navigator.canShare?.({ files: [arq] })) await navigator.share({ files: [arq], text: textoProposta(r, l, c).texto });
+        else {
+          const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: arq.name });
+          a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        }
+      } catch (e) { if (e.name !== 'AbortError') falha(e); }
+    };
+  }
+  marcar();
+  desenhar();
 };
 
 // ---------- vendas ----------
@@ -672,7 +842,7 @@ VIEWS.admin = async (v) => {
       <div class="mut">${esc(x.obs)}</div>
       <div class="linha"><button data-va="${x.id}">Aprovar e marcar vendido</button><button class="perigo" data-vr="${x.id}">Recusar</button></div></div>`).join('')}
     ${ss.map((x) => `<div class="card"><b>Desconto</b> Q${esc(x.quadra)} L${esc(x.lote)} — ${x.tipoDesconto === 'pct' ? `${x.desconto}%` : fmtBRL(x.desconto)} sobre ${fmtBRL(x.preco)} · ${esc(x.corretorNome)}
-      <div class="mut">${esc(x.cliente)} — ${esc(x.motivo)}</div>
+      <div class="mut">${esc(x.cliente)} — ${esc(x.motivo)}${x.plano ? ` · simulação: ${esc(nomePlano(x.plano, c))}${x.entradaPct ? `, entrada ${pctTxt(x.entradaPct)}` : ''}` : ''}</div>
       <div class="linha"><button data-sa="${x.id}">Aprovar</button><button class="perigo" data-sr="${x.id}">Recusar</button></div></div>`).join('') || (vs.length ? '' : '<p class="mut">Nada pendente.</p>')}
   </div>
   <div class="card"><h2>Distribuir lead (rodízio)</h2><form id="fl"><div class="grid">
@@ -709,7 +879,13 @@ VIEWS.admin = async (v) => {
     <label>Validade da reserva (h)<input name="reservaHoras" value="${c.reservaHoras}"></label>
     <label>Super meta (lotes)<input name="superMetaLotes" value="${c.superMetaLotes}"></label>
     <label>Super meta (dias)<input name="superMetaDias" value="${c.superMetaDias}"></label>
-    <label>Planos exibidos (meses, separados por vírgula)<input name="planos" value="${esc((c.planos || []).join(', '))}"></label></div>
+    <label>Planos exibidos (meses, separados por vírgula)<input name="planos" value="${esc((c.planos || []).join(', '))}"></label>
+    <label>Degraus de entrada % (separe com ;)<input name="degrausEntrada" value="${esc((c.degrausEntrada || []).map((d) => String(d).replace('.', ',')).join('; '))}"></label>
+    <label>Desconto à vista %<input name="descontoAvistaPct" value="${c.descontoAvistaPct ?? 0}"></label>
+    <label>Desconto ${c.parcelasSemJurosMax}x sem juros %<input name="descontoParceladoPct" value="${c.descontoParceladoPct ?? 0}"></label>
+    <label>Validade da condição especial (h)<input name="validadeCondicaoHoras" value="${c.validadeCondicaoHoras ?? 48}"></label>
+    <label>Validade da proposta (dias)<input name="validadePropostaDias" value="${c.validadePropostaDias ?? 3}"></label></div>
+    <label>Régua de desconto por entrada no financiado (entrada%:desconto%, separe com ;  ex.: 10:1; 20:2,5; 30:3,5). Vazio = sem desconto automático<input name="reguaEntrada" value="${esc((c.reguaEntrada || []).map((d) => `${String(d.min).replace('.', ',')}:${String(d.pct).replace('.', ',')}`).join('; '))}"></label>
     <label>Nota de reajuste (aparece no rodapé da tabela, na simulação e na proposta)<textarea name="notaReajuste">${esc(c.notaReajuste)}</textarea></label>
     <label>Faixas de comissão (min:%, separadas por vírgula)<input name="faixas" value="${c.faixasComissao.map((f) => `${f.min}:${f.pct}`).join(', ')}"></label>
     <label>Modelo de proposta (use {quadra} {lote} {area} {preco} {corretor} {empreendimento})<textarea name="modeloProposta">${esc(c.modeloProposta)}</textarea></label>
@@ -737,7 +913,10 @@ VIEWS.admin = async (v) => {
   };
   on('[data-vr]', (b) => recusar('vendas', b.dataset.vr));
   on('[data-sr]', (b) => recusar('solicitacoes', b.dataset.sr));
-  on('[data-sa]', (b) => updateDoc(doc(db, 'solicitacoes', b.dataset.sa), { status: 'aprovada', resposta: 'Aprovado' }).then(() => { toast('Desconto aprovado'); render(); }));
+  on('[data-sa]', (b) => updateDoc(doc(db, 'solicitacoes', b.dataset.sa), {
+    status: 'aprovada', resposta: 'Aprovado', aprovadoPor: S.user.uid, aprovadoEm: serverTimestamp(),
+    validoAte: Timestamp.fromMillis(Date.now() + num(c.validadeCondicaoHoras || 48) * 3600e3)
+  }).then(() => { toast(`Condição aprovada por ${c.validadeCondicaoHoras || 48}h`); render(); }));
   v.querySelectorAll('[data-rod]').forEach((cb) => (cb.onchange = () => {
     const nova = [...v.querySelectorAll('[data-rod]:checked')].map((x) => x.dataset.rod);
     setDoc(doc(db, 'config', `rodizio_${S.empId}`), { corretores: nova }, { merge: true }).then(() => toast('Rodízio atualizado')).catch(falha);
@@ -808,6 +987,9 @@ VIEWS.admin = async (v) => {
     const novo = {
       nome: f.nome, ativo: f.ativo === 'true', modeloProposta: f.modeloProposta, faixasComissao: faixas,
       notaReajuste: f.notaReajuste.trim(), planos: f.planos.split(',').map(num).filter((m) => m > 0),
+      degrausEntrada: f.degrausEntrada.split(';').map(num).filter((m) => m > 0).sort((a, b) => a - b),
+      reguaEntrada: f.reguaEntrada.split(';').map((p) => p.split(':').map(num)).filter(([m, p]) => m > 0 && p > 0).map(([min, pct]) => ({ min, pct })),
+      ...Object.fromEntries(['descontoAvistaPct', 'descontoParceladoPct', 'validadeCondicaoHoras', 'validadePropostaDias'].map((k) => [k, num(f[k])])),
       ...Object.fromEntries(['entradaMinPct', 'parcelasSemJurosMax', 'financiamentoMeses', 'taxaMensal', 'reservaHoras', 'superMetaLotes', 'superMetaDias'].map((k) => [k, num(f[k])]))
     };
     await setDoc(doc(db, 'empreendimentos', S.empId), novo, { merge: true }).catch(falha);

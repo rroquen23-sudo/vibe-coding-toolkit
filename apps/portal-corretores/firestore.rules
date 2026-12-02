@@ -60,6 +60,13 @@ service cloud.firestore {
         && request.resource.data.status == 'cancelada' && soCampos(['status', 'canceladoEm']));
     }
 
+    // Registro de cada proposta compartilhada pelo simulador (rastro comercial e jurídico).
+    match /propostas/{id} {
+      allow read: if isAdmin() || (isCorretor() && ehDono());
+      allow create: if isCorretor() && criaPraSi();
+      allow update, delete: if false;
+    }
+
     match /vendas/{id} {
       allow read: if isAdmin() || (isCorretor() && ehDono());
       allow create: if isCorretor() && criaPraSi() && request.resource.data.status == 'em_analise';

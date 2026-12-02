@@ -162,3 +162,29 @@ pre{white-space:pre-wrap;background:var(--fundo);padding:10px;border-radius:8px}
 
 .lote td small{display:block;font-size:11px;color:var(--sub);white-space:nowrap}
 .lote td:first-child{white-space:nowrap}
+
+/* ---------- simulador ---------- */
+.sel-lote{margin:0;min-width:240px}
+.mapa-pp .lt-m.sel{stroke:#FFB800;stroke-width:3;fill:rgba(255,184,0,.55)}
+.planos-sim{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:8px 0 4px}
+.plano-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:4px;padding:14px;border:2px solid var(--borda);border-radius:var(--raio);background:var(--superficie);color:var(--texto);min-height:44px}
+.plano-card:hover{border-color:var(--emp-cor)}
+.plano-card:focus-visible{outline:3px solid var(--emp-acento);outline-offset:2px}
+.plano-card[aria-checked=true]{border-color:var(--emp-cor);background:var(--emp-cor-clara)}
+.plano-card .pn{font-weight:800;font-size:18px;color:var(--emp-cor-texto)}
+.plano-card .pv{font-variant-numeric:tabular-nums;font-size:14px}
+.plano-card .pd{align-self:flex-start;font-size:12px;font-weight:700;padding:2px 8px;border-radius:12px;background:#ddf3e7;color:#135c38}
+.degraus{flex-wrap:wrap;align-items:flex-end}
+.degraus .outro-valor{margin:0;min-width:180px;flex:1}
+.dica{margin:8px 0 0;padding:8px 12px;border-radius:var(--raio-sm);background:#fff6dd;color:#5c4200;font-size:14px}
+.aviso{margin:8px 0 0;color:var(--alerta);font-size:14px}
+.cond{margin:0 0 10px;padding:8px 12px;border-radius:var(--raio-sm);background:#ddf3e7;color:#135c38;font-weight:700}
+.cond.esp{background:#efe7fb;color:#3b2a5a}
+.res-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;align-items:baseline}
+.res-grid dt{color:var(--sub);font-size:14px}
+.res-grid dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.res-grid dd.big{font-size:26px;font-weight:800;color:var(--emp-cor-texto)}
+.res-grid small{font-weight:400;color:var(--sub)}
+table.comp tr.atual td{background:var(--emp-cor-clara);font-weight:700}
+.acoes-sim{margin-top:14px}
+@media (prefers-color-scheme:dark){.dica{background:#3a3115;color:#f3dc9a}.cond{background:#173a29;color:#a8e6c4}}
