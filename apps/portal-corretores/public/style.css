@@ -159,3 +159,6 @@ pre{white-space:pre-wrap;background:var(--fundo);padding:10px;border-radius:8px}
 .legenda-mapa .lg{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-left:8px}
 .lg.disp{background:#1e8a57}.lg.indisp{background:#b3261e}.lg.meu{background:#f28c28}
 @media (max-width:800px){.menu .marca-emp img{max-width:90px}}
+
+.lote td small{display:block;font-size:11px;color:var(--sub);white-space:nowrap}
+.lote td:first-child{white-space:nowrap}

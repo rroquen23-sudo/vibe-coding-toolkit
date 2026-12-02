@@ -2,6 +2,7 @@ name: Deploy broker portal
 
 # Pull request touching the portal -> tests + Firebase Hosting preview channel (link posted on the PR).
 # Merge to main (or manual run) -> tests + live deploy of hosting and Firestore rules.
+# Encrypted sales table (apps/portal-corretores/dados/*.enc.json) changed -> PR: simulated import; main: real import.
 # Requires the repository secret FIREBASE_SERVICE_ACCOUNT_AGUASDOVALE_PORTAL (service account JSON).
 
 on:
@@ -40,7 +41,7 @@ jobs:
           node-version: "24"
       - name: Business rule and view tests
         working-directory: ${{ env.APP_DIR }}
-        run: node --test regras.test.mjs lotes-view.test.mjs
+        run: node --test regras.test.mjs lotes-view.test.mjs tools/tabela-cripto.test.mjs
 
   preview:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -90,3 +91,33 @@ jobs:
       - name: Remove credentials
         if: always()
         run: rm -f "$RUNNER_TEMP/sa.json"
+
+  sales-table:
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+      || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ github.event_name == 'push' && 'production' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Detect sales table change
+        id: changed
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git diff --name-only "$BASE" "$GITHUB_SHA" -- "$APP_DIR/dados/" | grep -q .; then echo "table=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Import sales table (simulated on PRs, real on main)
+        if: steps.changed.outputs.table == 'true'
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AGUASDOVALE_PORTAL }}
+          MODE: ${{ github.event_name == 'pull_request' && '--simular' || '' }}
+        run: node tools/importar-tabela.mjs $MODE

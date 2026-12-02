@@ -72,3 +72,32 @@ test('mapa do PP cobre as duas fases (414 lotes) sem lote repetido', async () =>
   assert.match(svgMapa([meu], 'outro'), /class="lt-m indisp"/);
   assert.equal((svgMapa([]).match(/class="selo"/g) || []).length, 414);
 });
+
+test('tabela oficial: lê linhas coladas do Excel e o cartão usa os valores dela', async () => {
+  const { lerTabelaVendas } = await import('./public/lotes-view.js');
+  const txt = 'QUADRA\tLOTE\tM²\nA1\t2\t450\t90\t40500\t2699,999973\t37800\t673,3333\t590\t1000\t468,6667\t388\t800\t72,33\t\t700';
+  const [l] = lerTabelaVendas(txt);
+  assert.equal(lerTabelaVendas(txt).length, 1);
+  assert.deepEqual({ q: l.quadra, n: l.lote, preco: l.preco, entrada: l.tabela.entrada }, { q: 'A1', n: '2', preco: 40500, entrada: 2700 });
+  assert.deepEqual(l.tabela.planos.map((x) => x.meses), [60, 120]);
+  const html = cardLote({ id: 't', ...l, status: 'disponivel' }, pp, 'eu');
+  assert.match(html, /673,33/);
+  assert.match(html, /5 anuais de R\$\s1\.000,00/);
+  assert.match(html, /388,00/);
+  assert.doesNotMatch(html, /180 meses/);
+});
+
+test('plano da tabela: disponíveis, vendidos e reservas mantidas', async () => {
+  const { planejarTabelaPP } = await import('./public/mapa-pp.js');
+  const linhas = [{ quadra: 'A1', lote: '2', area: 450, preco: 40500, tabela: { entrada: 2700, planos: [] } },
+    { quadra: 'A1', lote: '3', area: 450, preco: 40500, tabela: { entrada: 2700, planos: [] } }];
+  const atuais = [{ id: 'old', quadra: 'A1', lote: '03', status: 'reservado' }, { id: 'v', quadra: 'D8', lote: '5', status: 'disponivel' },
+    { id: 'r', quadra: 'C1', lote: '1', status: 'reservado' }];
+  const { ops, resumo } = planejarTabelaPP(linhas, atuais);
+  assert.deepEqual(resumo, { disponiveis: 1, vendidos: 411, reservasMantidas: 2 });
+  const porId = new Map(ops);
+  assert.equal(porId.get('old').status, undefined);
+  assert.equal(porId.get('old').lote, '03');
+  assert.equal(porId.get('v').status, 'vendido');
+  assert.ok(!porId.has('r'));
+});
