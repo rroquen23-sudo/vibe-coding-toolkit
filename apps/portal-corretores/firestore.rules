@@ -44,6 +44,11 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Personalização do CRM: a equipe lê, só o Admin altera.
+    match /config/crm {
+      allow read: if isEquipe();
+    }
+
     match /lotes/{id} {
       allow read: if isCorretor();
       allow write: if isAdmin();
@@ -85,7 +90,10 @@ service cloud.firestore {
 
     // CRM: exclusivo da equipe interna (e admin). Exclusão só o admin.
     match /leads/{id} {
-      allow read, create, update: if isEquipe();
+      allow read, create: if isEquipe();
+      // Corretor, origem, ID de tráfego e repasse só o Admin altera (métricas de tráfego confiáveis).
+      allow update: if isAdmin() || (isEquipe() && !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['corretorUid', 'corretorNome', 'origem', 'idTrafego', 'statusRepasse']));
       allow delete: if isAdmin();
     }
 

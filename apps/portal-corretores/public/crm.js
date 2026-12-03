@@ -11,10 +11,50 @@ export const PERFIS = ['Lazer', 'Investimento', 'Moradia', 'Sem info'];
 export const TEMPERATURAS = ['Fria', 'Morna', 'Quente'];
 export const SCORE_QUALIFICADO = 7;
 
+// Listas do CRM personalizáveis pelo Admin (documento config/crm). "Vendido" e "Perdido" são fixos no fim do funil.
+export const CRM_PADRAO = {
+  funil: FUNIL.map((k) => ({ k, n: ROTULO_STATUS[k] })), temperaturas: TEMPERATURAS, origens: ORIGENS, perfis: PERFIS,
+  interesses: [], corretoresExtras: [], diasParaPerdido: 20
+};
+export const slug = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const listaTexto = (v, padrao) => (Array.isArray(v) && v.length ? v.map((x) => String(x).trim()).filter(Boolean) : padrao);
+
+export function configCRM(doc = {}) {
+  const porNome = new Map(CRM_PADRAO.funil.map((e) => [slug(e.n), e.k]));
+  let funil = Array.isArray(doc.funil) && doc.funil.length
+    ? doc.funil.map((e) => (typeof e === 'string' ? { k: porNome.get(slug(e)) || slug(e), n: e.trim() } : e)).filter((e) => e.k && e.n)
+    : CRM_PADRAO.funil;
+  funil = funil.filter((e) => !['convertido', 'perdido'].includes(e.k));
+  funil.push({ k: 'convertido', n: 'Vendido' }, { k: 'perdido', n: 'Perdido' });
+  return {
+    funil,
+    temperaturas: listaTexto(doc.temperaturas, CRM_PADRAO.temperaturas),
+    origens: listaTexto(doc.origens, CRM_PADRAO.origens),
+    perfis: listaTexto(doc.perfis, CRM_PADRAO.perfis),
+    interesses: listaTexto(doc.interesses, []),
+    corretoresExtras: listaTexto(doc.corretoresExtras, []),
+    diasParaPerdido: num(doc.diasParaPerdido) > 0 ? num(doc.diasParaPerdido) : CRM_PADRAO.diasParaPerdido
+  };
+}
+export const rotuloStatus = (k, cfg = CRM_PADRAO) => cfg.funil.find((e) => e.k === k)?.n || ROTULO_STATUS[k] || k || '—';
+
 // Lead qualificado = temperatura quente ou score alto (regra da gestão comercial).
 export const qualificado = (l) => l.temperatura === 'Quente' || num(l.score) >= SCORE_QUALIFICADO;
-const etapa = (s) => FUNIL.indexOf(s);
-export const chegouEm = (l, s) => l.status !== 'perdido' && etapa(l.status) >= etapa(s);
+
+// Em andamento por até N dias sem contato (padrão 20); depois disso conta como perdido, até alguém registrar novo contato.
+export function statusEfetivo(l, cfg = CRM_PADRAO, hoje = new Date()) {
+  if (['convertido', 'perdido'].includes(l.status)) return l.status;
+  const d = diasSemContato(l, hoje);
+  return d !== null && d > cfg.diasParaPerdido ? 'perdido' : l.status || 'novo';
+}
+export const perdidoPorPrazo = (l, cfg = CRM_PADRAO, hoje = new Date()) => l.status !== 'perdido' && statusEfetivo(l, cfg, hoje) === 'perdido';
+export const emAndamento = (l, cfg = CRM_PADRAO, hoje = new Date()) => !['convertido', 'perdido'].includes(statusEfetivo(l, cfg, hoje));
+export function chegouEm(l, s, cfg = CRM_PADRAO, hoje = new Date()) {
+  const ef = statusEfetivo(l, cfg, hoje);
+  const ordem = cfg.funil.map((e) => e.k);
+  if (ef === 'convertido') return ordem.includes(s);
+  return ef !== 'perdido' && ordem.indexOf(ef) >= ordem.indexOf(s) && ordem.indexOf(s) >= 0;
+}
 
 export function diasSemContato(l, hoje = new Date()) {
   const d = l.dataUltimoContato ? new Date(`${l.dataUltimoContato}T12:00:00`) : null;
@@ -88,17 +128,18 @@ export function lerPlanilhaCRM(texto) {
 }
 
 // Painel de conversão por ID de tráfego (ou outra chave): leads, qualificados, visitas, propostas e vendas.
-export function painelTrafego(leads, chave = (l) => l.idTrafego || '(sem ID)') {
+export function painelTrafego(leads, chave = (l) => l.idTrafego || '(sem ID)', cfg = CRM_PADRAO, hoje = new Date()) {
   const g = new Map();
   for (const l of leads) {
     const k = chave(l);
     const x = g.get(k) || { chave: k, leads: 0, qualificados: 0, visitas: 0, propostas: 0, vendas: 0, perdidos: 0 };
     x.leads++;
     if (qualificado(l)) x.qualificados++;
-    if (chegouEm(l, 'visitou')) x.visitas++;
-    if (chegouEm(l, 'proposta')) x.propostas++;
-    if (l.status === 'convertido') x.vendas++;
-    if (l.status === 'perdido') x.perdidos++;
+    const ef = statusEfetivo(l, cfg, hoje);
+    if (chegouEm(l, 'visitou', cfg, hoje)) x.visitas++;
+    if (chegouEm(l, 'proposta', cfg, hoje)) x.propostas++;
+    if (ef === 'convertido') x.vendas++;
+    if (ef === 'perdido') x.perdidos++;
     g.set(k, x);
   }
   return [...g.values()].map((x) => ({ ...x, conversao: x.leads ? (x.vendas / x.leads) * 100 : 0 }))

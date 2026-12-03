@@ -12,7 +12,7 @@ import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLo
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
 import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
 import { planosDoLote, descontoLiberado, calcularSimulacao, degrausDoPlano, entradaMinima } from './simulador.js';
-import { FUNIL, ROTULO_STATUS, ORIGENS, PERFIS, TEMPERATURAS, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego } from './crm.js';
+import { ORIGENS, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego, configCRM, statusEfetivo, emAndamento, perdidoPorPrazo, rotuloStatus, slug } from './crm.js';
 const LOGOS = {
   'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
   'aguas-do-vale': ['img/logo-aguas-do-vale.jpg', 'Condomínio Águas do Vale', 560, 276]
@@ -741,30 +741,45 @@ VIEWS.vendas = async (v) => {
 };
 
 // ---------- leads ----------
-// CRM: substitui a planilha. Cada corretor vê e edita só os próprios clientes; o Admin vê tudo e o painel de tráfego.
+// CRM: substitui a planilha. Exclusivo da equipe interna; mostra todos os empreendimentos.
+// Listas (status, temperatura, origem, interesse, corretores extras) e o prazo para "perdido" são personalizáveis pelo Admin.
 const optSel = (lista, atual, vazio = '—') => `<option value="">${vazio}</option>${lista.map((x) => {
   const [v, n] = Array.isArray(x) ? x : [x, x];
   return `<option value="${esc(v)}" ${v === atual ? 'selected' : ''}>${esc(n)}</option>`;
 }).join('')}`;
-const chipTemp = (t) => (t ? `<span class="tag temp-${esc(t).toLowerCase()}">${esc(t)}</span>` : '');
+const chipTemp = (t) => (t ? `<span class="tag temp-${esc(slug(t))}">${esc(t)}</span>` : '');
+const nomeEmp = (id) => ({ 'paraiso-prime': 'Paraíso Prime', 'aguas-do-vale': 'Águas do Vale', 'alugueis-imoveis': 'Aluguéis/Imóveis' })[id] || S.emps[id]?.nome || id || '—';
+// Corretor: usuário do portal (uid) ou nome extra cadastrado pelo Admin ("x:Nome").
+const opcoesCorretor = (corretores, ccfg) => [...corretores.map((u) => [u.id, u.nome || u.email]), ...ccfg.corretoresExtras.map((n) => [`x:${n}`, n])];
+const valorCorretor = (l) => l.corretorUid || (l.corretorNome ? `x:${l.corretorNome}` : '');
+const camposCorretor = (v, corretores) => {
+  if (!v) return { corretorUid: null, corretorNome: '' };
+  if (v.startsWith('x:')) return { corretorUid: null, corretorNome: v.slice(2) };
+  const u = corretores.find((x) => x.id === v);
+  return { corretorUid: v, corretorNome: u ? u.nome || u.email : '' };
+};
 
-function formLead(l, corretores) {
+function formLead(l, corretores, ccfg) {
   const novo = !l.id;
+  const adm = isAdmin();
+  const empOpts = Object.entries(S.emps).map(([id, e]) => [id, e.nome]);
   abrirModal(`<h2>${novo ? 'Novo cliente' : esc(l.nome)}</h2>
+    <datalist id="dl-interesses">${ccfg.interesses.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
     <form id="flead"><div class="grid">
-      <label>Nome do cliente<input name="nome" required value="${esc(l.nome)}" ${novo || isEquipe() ? '' : 'readonly'}></label>
-      <label>WhatsApp<input name="telefone" required inputmode="tel" value="${esc(l.telefone)}" ${novo || isEquipe() ? '' : 'readonly'}></label>
-      <label>Interesse (quadra/lote)<input name="interesse" value="${esc(l.interesse)}"></label>
+      <label>Nome do cliente<input name="nome" required value="${esc(l.nome)}" ${novo || adm ? '' : 'readonly'}></label>
+      <label>WhatsApp<input name="telefone" required inputmode="tel" value="${esc(l.telefone)}" ${novo || adm ? '' : 'readonly'}></label>
+      <label>Empreendimento<select name="emp">${optSel(empOpts, l.emp || S.empId, 'Selecione')}</select></label>
+      <label>Interesse<input name="interesse" list="dl-interesses" value="${esc(l.interesse)}"></label>
       <label>Valor proposto (R$)<input name="valorProposto" inputmode="decimal" value="${num(l.valorProposto) || ''}"></label>
-      <label>Status<select name="status">${optSel(FUNIL.map((k) => [k, ROTULO_STATUS[k]]), l.status || 'novo', 'Novo')}</select></label>
-      <label>Temperatura<select name="temperatura">${optSel(TEMPERATURAS, l.temperatura)}</select></label>
+      <label>Status<select name="status">${optSel(ccfg.funil.map((e) => [e.k, e.n]), l.status || 'novo', 'Novo')}</select></label>
+      <label>Temperatura<select name="temperatura">${optSel(ccfg.temperaturas, l.temperatura)}</select></label>
       <label>Score (0 a 10)<input name="score" type="number" min="0" max="10" value="${l.score ?? ''}"></label>
-      <label>Perfil<select name="perfil">${optSel(PERFIS, l.perfil)}</select></label>
+      <label>Perfil<select name="perfil">${optSel(ccfg.perfis, l.perfil)}</select></label>
       <label>Pagamento / prazo<input name="pagamento" value="${esc(l.pagamento)}"></label>
       <label>Último contato<input name="dataUltimoContato" type="date" value="${esc(l.dataUltimoContato || '')}"></label>
-      ${isEquipe() || novo ? `<label>Origem<select name="origem">${optSel(ORIGENS, l.origem)}</select></label>
+      ${adm || novo ? `<label>Origem<select name="origem">${optSel(ccfg.origens, l.origem)}</select></label>
       <label>ID tráfego (criativo/campanha)<input name="idTrafego" value="${esc(l.idTrafego)}" placeholder="ex.: IG-REELS-12"></label>` : ''}
-      ${isEquipe() ? `<label>Corretor<select name="corretorUid">${optSel(corretores.map((u) => [u.id, u.nome || u.email]), l.corretorUid, 'Sem corretor')}</select></label>
+      ${adm ? `<label>Corretor<select name="corretor">${optSel(opcoesCorretor(corretores, ccfg), valorCorretor(l), 'Sem corretor')}</select></label>
       <label>Status repasse<input name="statusRepasse" value="${esc(l.statusRepasse)}"></label>` : ''}
     </div>
     <label>Motivo de não fechamento / observações<textarea name="motivo">${esc(l.motivo || l.obs || '')}</textarea></label>
@@ -772,7 +787,7 @@ function formLead(l, corretores) {
     <div class="linha"><button name="acao" value="contato">Salvar e registrar contato hoje</button><button class="sec" name="acao" value="salvar">Só salvar</button>
       ${l.telefone ? `<a class="btn sec" href="${wa(l.telefone)}" target="_blank" rel="noopener">WhatsApp do cliente</a>` : ''}
       ${(() => { const u = corretores.find((x) => x.id === l.corretorUid); return u?.telefone && !novo ? `<a class="btn sec" target="_blank" rel="noopener" href="${wa(u.telefone)}?text=${encodeURIComponent(`Olá ${u.nome || ''}! Cliente para você — ${l.nome} · WhatsApp ${l.telefone}${l.interesse ? ` · interesse ${l.interesse}` : ''}${l.origem ? ` · origem ${l.origem}` : ''}. Me retorne o andamento, por favor.`)}">Enviar ao corretor</a>` : ''; })()}</div>
-    ${l.origem || l.idTrafego ? `<p class="mut">Origem: ${esc(l.origem || '—')}${l.idTrafego ? ` · ID tráfego ${esc(l.idTrafego)}` : ''}</p>` : ''}</form>`, (d) => {
+    ${!novo && (l.origem || l.idTrafego) && !adm ? `<p class="mut">Origem: ${esc(l.origem || '—')}${l.idTrafego ? ` · ID tráfego ${esc(l.idTrafego)}` : ''}</p>` : ''}</form>`, (d) => {
     const form = $('#flead', d);
     let acao = 'contato';
     form.querySelectorAll('button[name=acao]').forEach((b) => (b.onclick = () => { acao = b.value; }));
@@ -780,18 +795,13 @@ function formLead(l, corretores) {
       e.preventDefault();
       const f = dados(form);
       const campos = {
-        interesse: f.interesse, valorProposto: num(f.valorProposto), status: f.status || 'novo', temperatura: f.temperatura,
+        emp: f.emp || l.emp || S.empId, interesse: f.interesse, valorProposto: num(f.valorProposto), status: f.status || 'novo', temperatura: f.temperatura,
         score: f.score === '' ? null : Math.min(10, Math.max(0, num(f.score))), perfil: f.perfil, pagamento: f.pagamento,
         motivo: f.motivo, notas: f.notas, dataUltimoContato: acao === 'contato' ? hoje() : f.dataUltimoContato, atualizadoEm: serverTimestamp()
       };
-      if (novo || isEquipe()) Object.assign(campos, { nome: f.nome, telefone: f.telefone.replace(/\D/g, ''), origem: f.origem || '', idTrafego: (f.idTrafego || '').trim() });
-      if (isEquipe()) {
-        const u = corretores.find((x) => x.id === f.corretorUid);
-        Object.assign(campos, { corretorUid: f.corretorUid || null, corretorNome: u ? u.nome || u.email : '', statusRepasse: f.statusRepasse });
-      }
-      const op = novo
-        ? addDoc(collection(db, 'leads'), { emp: S.empId, ...campos, ...(isEquipe() ? {} : { corretorUid: S.user.uid, corretorNome: meuNome() }), criadoEm: serverTimestamp() })
-        : updateDoc(doc(db, 'leads', l.id), campos);
+      if (novo || adm) Object.assign(campos, { nome: f.nome, telefone: f.telefone.replace(/\D/g, ''), origem: f.origem || '', idTrafego: (f.idTrafego || '').trim() });
+      if (adm) Object.assign(campos, camposCorretor(f.corretor, corretores), { statusRepasse: f.statusRepasse });
+      const op = novo ? addDoc(collection(db, 'leads'), { ...campos, criadoEm: serverTimestamp() }) : updateDoc(doc(db, 'leads', l.id), campos);
       await op.then(() => { toast('Cliente salvo'); fecharModal(); render(); }).catch(falha);
     };
   });
@@ -799,55 +809,103 @@ function formLead(l, corretores) {
 
 VIEWS.leads = async (v) => {
   if (!isEquipe()) { v.innerHTML = '<div class="card">O CRM é exclusivo da equipe interna.</div>'; return; }
-  const ls = (await getDocs(query(collection(db, 'leads'), where('emp', '==', S.empId)))).docs.map((d) => ({ id: d.id, ...d.data() }));
-  const corretores = isEquipe() ? (await getDocs(collection(db, 'users'))).docs.map((x) => ({ id: x.id, ...x.data() })).filter((u) => u.ativo && u.role !== 'pendente') : [];
-  const F = (S.filtroCRM ||= { status: 'ativos', temp: '', busca: '' });
-  const ativos = (l) => !['convertido', 'perdido'].includes(l.status);
+  const [snapLeads, snapCfg, snapUsers] = await Promise.all([
+    getDocs(collection(db, 'leads')),
+    getDoc(doc(db, 'config', 'crm')).catch(() => null),
+    getDocs(collection(db, 'users'))
+  ]);
+  const ccfg = configCRM(snapCfg?.exists?.() ? snapCfg.data() : {});
+  const ls = snapLeads.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const corretores = snapUsers.docs.map((x) => ({ id: x.id, ...x.data() })).filter((u) => u.ativo && u.role !== 'pendente');
+  const adm = isAdmin();
+  const F = (S.filtroCRM ||= { status: 'ativos', temp: '', busca: '', emp: '' });
+  const ef = (l) => statusEfetivo(l, ccfg);
   const termo = F.busca.trim().toLowerCase();
-  const vis = ls.filter((l) => (F.status === 'todos' || (F.status === 'ativos' ? ativos(l) : l.status === F.status))
-    && (!F.temp || l.temperatura === F.temp)
-    && (!termo || `${l.nome} ${l.telefone} ${l.interesse} ${l.idTrafego}`.toLowerCase().includes(termo)))
+  const vis = ls.filter((l) => (F.status === 'todos' || (F.status === 'ativos' ? emAndamento(l, ccfg) : ef(l) === F.status))
+    && (!F.emp || l.emp === F.emp) && (!F.temp || l.temperatura === F.temp)
+    && (!termo || `${l.nome} ${l.telefone} ${l.interesse} ${l.idTrafego} ${l.corretorNome}`.toLowerCase().includes(termo)))
     .sort((a, b) => (diasSemContato(b) ?? 999) - (diasSemContato(a) ?? 999));
-  const atrasados = ls.filter((l) => ativos(l) && (diasSemContato(l) ?? 99) > 7).length;
-  const painel = isEquipe() ? painelTrafego(ls) : [];
+  const daBase = ls.filter((l) => !F.emp || l.emp === F.emp);
+  const ativos = daBase.filter((l) => emAndamento(l, ccfg));
+  const alerta = Math.max(1, Math.round(ccfg.diasParaPerdido / 3));
+  const painel = adm ? painelTrafego(daBase, undefined, ccfg) : [];
+  const listaTxt = (a) => esc(a.join('\n'));
   v.innerHTML = `<h1 class="tit-pag">CRM</h1>
   <div class="grid kpis">
-    <div class="card"><div class="mut">Clientes ativos</div><div class="kpi">${ls.filter(ativos).length}</div></div>
-    <div class="card"><div class="mut">Qualificados</div><div class="kpi" style="color:var(--ok)">${ls.filter((l) => ativos(l) && qualificado(l)).length}</div></div>
-    <div class="card"><div class="mut">Sem contato há +7 dias</div><div class="kpi" style="color:var(--erro)">${atrasados}</div></div>
-    <div class="card"><div class="mut">Vendidos</div><div class="kpi">${ls.filter((l) => l.status === 'convertido').length}</div></div>
+    <div class="card"><div class="mut">Em andamento</div><div class="kpi">${ativos.length}</div></div>
+    <div class="card"><div class="mut">Qualificados</div><div class="kpi" style="color:var(--ok)">${ativos.filter(qualificado).length}</div></div>
+    <div class="card"><div class="mut">Sem contato há +${alerta} dias</div><div class="kpi" style="color:var(--alerta)">${ativos.filter((l) => (diasSemContato(l) ?? 0) > alerta).length}</div></div>
+    <div class="card"><div class="mut">Perdidos por prazo (+${ccfg.diasParaPerdido} dias)</div><div class="kpi" style="color:var(--erro)">${daBase.filter((l) => perdidoPorPrazo(l, ccfg)).length}</div></div>
+    <div class="card"><div class="mut">Vendidos</div><div class="kpi">${daBase.filter((l) => ef(l) === 'convertido').length}</div></div>
   </div>
-  ${isEquipe() ? `<details class="card painel-trafego" ${S.abrirPainel ? 'open' : ''}><summary><h2 style="display:inline">Conversão por ID de tráfego</h2></summary>
+  ${adm ? `<details class="card painel-trafego" ${S.abrirPainel ? 'open' : ''}><summary><h2 style="display:inline">Conversão por ID de tráfego</h2></summary>
     <p class="mut">Qualificado = temperatura quente ou score 7+. Visitas/propostas contam quem chegou nessa etapa ou além.</p>
-    <div class="tab-wrap"><table><tr><th>ID tráfego</th><th>Leads</th><th>Qualificados</th><th>Visitas</th><th>Propostas</th><th>Vendas</th><th>Conversão</th></tr>
-    ${painel.map((x) => `<tr><td>${esc(x.chave)}</td><td>${x.leads}</td><td>${x.qualificados}</td><td>${x.visitas}</td><td>${x.propostas}</td><td>${x.vendas}</td><td>${x.conversao.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</td></tr>`).join('') || '<tr><td colspan="7">Sem leads ainda.</td></tr>'}
-    </table></div></details>` : ''}
+    <div class="tab-wrap"><table><tr><th>ID tráfego</th><th>Leads</th><th>Qualificados</th><th>Visitas</th><th>Propostas</th><th>Vendas</th><th>Perdidos</th><th>Conversão</th></tr>
+    ${painel.map((x) => `<tr><td>${esc(x.chave)}</td><td>${x.leads}</td><td>${x.qualificados}</td><td>${x.visitas}</td><td>${x.propostas}</td><td>${x.vendas}</td><td>${x.perdidos}</td><td>${x.conversao.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</td></tr>`).join('') || '<tr><td colspan="8">Sem leads ainda.</td></tr>'}
+    </table></div></details>
+  <details class="card painel-trafego" id="crm-pers"><summary><h2 style="display:inline">Personalizar CRM</h2></summary>
+    <p class="mut">Uma opção por linha. No status, "Vendido" e "Perdido" são fixos e ficam sempre no fim.</p>
+    <form id="fcrm"><div class="grid">
+      <label>Status (etapas do funil)<textarea name="funil">${listaTxt(ccfg.funil.filter((e) => !['convertido', 'perdido'].includes(e.k)).map((e) => e.n))}</textarea></label>
+      <label>Temperaturas<textarea name="temperaturas">${listaTxt(ccfg.temperaturas)}</textarea></label>
+      <label>Origens<textarea name="origens">${listaTxt(ccfg.origens)}</textarea></label>
+      <label>Interesses (sugestões)<textarea name="interesses" placeholder="ex.: Lote beira-rio">${listaTxt(ccfg.interesses)}</textarea></label>
+      <label>Perfis<textarea name="perfis">${listaTxt(ccfg.perfis)}</textarea></label>
+      <label>Corretores sem acesso ao portal<textarea name="corretoresExtras" placeholder="ex.: Jam">${listaTxt(ccfg.corretoresExtras)}</textarea></label>
+      <label>Dias sem contato até virar "Perdido"<input name="diasParaPerdido" type="number" min="1" value="${ccfg.diasParaPerdido}"></label>
+    </div><button>Salvar personalização</button></form></details>` : ''}
   <div class="card">
     <div class="linha filtros-topo">
-      <label class="busca">Buscar<input id="crm-busca" type="search" placeholder="Nome, telefone, lote ou ID tráfego" value="${esc(F.busca)}"></label>
-      <label>Status<select id="crm-st">${[['ativos', 'Em andamento'], ...FUNIL.map((k) => [k, ROTULO_STATUS[k]]), ['todos', 'Todos']]
-        .map(([k, n]) => `<option value="${k}" ${k === F.status ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <label>Temperatura<select id="crm-temp">${optSel(TEMPERATURAS, F.temp, 'Todas')}</select></label>
+      <label class="busca">Buscar<input id="crm-busca" type="search" placeholder="Nome, telefone, lote, corretor ou ID tráfego" value="${esc(F.busca)}"></label>
+      <label>Empreendimento<select id="crm-emp">${optSel(Object.entries(S.emps).map(([id, e]) => [id, e.nome]), F.emp, 'Todos')}</select></label>
+      <label>Status<select id="crm-st">${[['ativos', 'Em andamento'], ...ccfg.funil.map((e) => [e.k, e.n]), ['todos', 'Todos']]
+        .map(([k, n]) => `<option value="${k}" ${k === F.status ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label>Temperatura<select id="crm-temp">${optSel(ccfg.temperaturas, F.temp, 'Todas')}</select></label>
       <button type="button" id="crm-novo">+ Novo cliente</button>
     </div>
-    <div class="tab-wrap"><table class="crm"><tr><th>Cliente</th><th>Interesse</th><th>Status</th><th>Temp.</th><th>Sem contato</th>${isEquipe() ? '<th>Corretor</th>' : ''}<th>Origem</th></tr>
-    ${vis.map((l) => { const d = diasSemContato(l); return `<tr data-lead="${l.id}">
+    <p class="mut">${vis.length} cliente(s). Clientes ficam em andamento por até ${ccfg.diasParaPerdido} dias sem contato; depois contam como perdidos até alguém registrar novo contato.${adm ? ' Edite status, temperatura, interesse, corretor e origem direto na linha.' : ''}</p>
+    <datalist id="dl-int-tab">${ccfg.interesses.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+    <div class="tab-wrap"><table class="crm"><tr><th>Cliente</th><th>Empreend.</th><th>Interesse</th><th>Status</th><th>Temp.</th><th>Sem contato</th><th>Corretor</th><th>Origem</th></tr>
+    ${vis.map((l) => { const d = diasSemContato(l); const e = ef(l); const pp = perdidoPorPrazo(l, ccfg); return `<tr data-lead="${l.id}">
       <td><b>${esc(l.nome)}</b><div class="mut">${esc(l.telefone)}</div></td>
-      <td>${esc(l.interesse || '—')}${num(l.valorProposto) ? `<div class="mut">${fmtBRL(l.valorProposto)}</div>` : ''}</td>
-      <td><span class="tag st-${esc(l.status)}">${esc(ROTULO_STATUS[l.status] || l.status)}</span></td>
-      <td>${chipTemp(l.temperatura)}${l.score !== null && l.score !== undefined && l.score !== '' ? `<div class="mut">score ${esc(l.score)}</div>` : ''}</td>
-      <td class="${d !== null && d > 7 && ativos(l) ? 'atraso' : ''}">${d === null ? '—' : `${d} dia${d === 1 ? '' : 's'}`}</td>
-      ${isEquipe() ? `<td>${esc(l.corretorNome || '—')}</td>` : ''}
-      <td>${esc(l.origem || '—')}${l.idTrafego ? `<div class="mut">${esc(l.idTrafego)}</div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7">Nenhum cliente neste filtro.</td></tr>'}
+      <td>${esc(nomeEmp(l.emp))}</td>
+      <td>${adm ? `<input class="inl" data-campo="interesse" list="dl-int-tab" value="${esc(l.interesse || '')}" aria-label="Interesse">` : esc(l.interesse || '—')}${num(l.valorProposto) ? `<div class="mut">${fmtBRL(l.valorProposto)}</div>` : ''}</td>
+      <td>${adm ? `<select class="inl" data-campo="status" aria-label="Status">${optSel(ccfg.funil.map((x) => [x.k, x.n]), l.status || 'novo', 'Novo')}</select>` : `<span class="tag st-${esc(e)}">${esc(rotuloStatus(e, ccfg))}</span>`}
+        ${pp ? `<div class="tag st-perdido" title="Sem contato há mais de ${ccfg.diasParaPerdido} dias">perdido por prazo</div>` : ''}</td>
+      <td>${adm ? `<select class="inl" data-campo="temperatura" aria-label="Temperatura">${optSel(ccfg.temperaturas, l.temperatura)}</select>` : chipTemp(l.temperatura)}${l.score !== null && l.score !== undefined && l.score !== '' ? `<div class="mut">score ${esc(l.score)}</div>` : ''}</td>
+      <td class="${d !== null && d > alerta && !['convertido'].includes(e) ? 'atraso' : ''}">${d === null ? '—' : `${d} dia${d === 1 ? '' : 's'}`}</td>
+      <td>${adm ? `<select class="inl" data-campo="corretor" aria-label="Corretor">${optSel(opcoesCorretor(corretores, ccfg), valorCorretor(l), 'Sem corretor')}</select>` : esc(l.corretorNome || '—')}</td>
+      <td>${adm ? `<select class="inl" data-campo="origem" aria-label="Origem">${optSel(ccfg.origens, l.origem)}</select>` : esc(l.origem || '—')}${l.idTrafego ? `<div class="mut">${esc(l.idTrafego)}</div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8">Nenhum cliente neste filtro.</td></tr>'}
     </table></div>
   </div>`;
-  const pd = v.querySelector('.painel-trafego');
-  if (pd) pd.ontoggle = () => { S.abrirPainel = pd.open; };
+  v.querySelectorAll('.painel-trafego').forEach((pd) => { if (pd.id !== 'crm-pers') pd.ontoggle = () => { S.abrirPainel = pd.open; }; });
   $('#crm-busca').onchange = (e) => { F.busca = e.target.value; render(); };
+  $('#crm-emp').onchange = (e) => { F.emp = e.target.value; render(); };
   $('#crm-st').onchange = (e) => { F.status = e.target.value; render(); };
   $('#crm-temp').onchange = (e) => { F.temp = e.target.value; render(); };
-  $('#crm-novo').onclick = () => formLead({ status: 'novo' }, corretores);
-  v.querySelectorAll('[data-lead]').forEach((tr) => (tr.onclick = () => formLead(ls.find((l) => l.id === tr.dataset.lead), corretores)));
+  $('#crm-novo').onclick = () => formLead({ status: 'novo', emp: F.emp || S.empId }, corretores, ccfg);
+  v.querySelectorAll('[data-lead]').forEach((tr) => (tr.onclick = (e) => {
+    if (e.target.closest('.inl')) return;
+    formLead(ls.find((l) => l.id === tr.dataset.lead), corretores, ccfg);
+  }));
+  v.querySelectorAll('.inl').forEach((el) => (el.onchange = () => {
+    const id = el.closest('[data-lead]').dataset.lead;
+    const c = el.dataset.campo;
+    const val = c === 'interesse' ? el.value.trim() : el.value;
+    const campos = c === 'corretor' ? camposCorretor(val, corretores) : { [c]: c === 'status' ? val || 'novo' : val };
+    updateDoc(doc(db, 'leads', id), { ...campos, atualizadoEm: serverTimestamp() }).then(() => toast('Atualizado')).catch(falha);
+  }));
+  if ($('#fcrm')) $('#fcrm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = dados(e.target);
+    const linhas = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const novoCfg = configCRM({
+      funil: linhas(f.funil), temperaturas: linhas(f.temperaturas), origens: linhas(f.origens), interesses: linhas(f.interesses),
+      perfis: linhas(f.perfis), corretoresExtras: linhas(f.corretoresExtras), diasParaPerdido: num(f.diasParaPerdido)
+    });
+    await setDoc(doc(db, 'config', 'crm'), { ...novoCfg, atualizadoEm: serverTimestamp() })
+      .then(() => { toast('CRM personalizado'); render(); }).catch(falha);
+  };
 };
 
 // ---------- agenda ----------
