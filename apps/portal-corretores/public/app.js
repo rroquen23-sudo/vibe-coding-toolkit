@@ -59,6 +59,9 @@ async function copiar(txt) {
 // ---------- estado ----------
 const S = { user: null, perfil: null, emps: {}, empId: null, lotes: [], unsub: null, tab: 'lotes' };
 const isAdmin = () => S.perfil?.role === 'admin';
+// Equipe interna (time comercial/backoffice): usa o CRM; corretores parceiros não veem o CRM.
+const isEquipe = () => ['equipe', 'admin'].includes(S.perfil?.role);
+const PAPEIS = [['corretor', 'Corretor parceiro'], ['equipe', 'Equipe interna'], ['admin', 'Administrador']];
 const cfg = () => ({ ...(EMP_PADRAO[S.empId] || EMP_PADRAO['paraiso-prime']), ...(S.emps[S.empId] || {}) });
 const precoTxt = (p) => (num(p) > 0 ? fmtBRL(p) : 'Preço a confirmar');
 const INTENCOES = ['Moradia', 'Investimento', 'Lazer', 'Outros'];
@@ -176,7 +179,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) return telaLogin();
   try {
     S.perfil = await carregarPerfil(user);
-    if (!(S.perfil.ativo && ['corretor', 'admin'].includes(S.perfil.role))) return telaPendente();
+    if (!(S.perfil.ativo && ['corretor', 'equipe', 'admin'].includes(S.perfil.role))) return telaPendente();
     await carregarEmps();
     shell();
   } catch (e) {
@@ -200,7 +203,9 @@ const TABS = [
 ];
 
 function shell() {
-  const tabs = isAdmin() ? [...TABS, ['admin', 'Admin']] : TABS;
+  const base = TABS.filter(([k]) => k !== 'leads' || isEquipe());
+  const tabs = isAdmin() ? [...base, ['admin', 'Admin']] : base;
+  if (S.tab === 'leads' && !isEquipe()) S.tab = 'lotes';
   const opts = Object.entries(S.emps)
     .filter(([, e]) => e.ativo || isAdmin())
     .map(([id, e]) => `<option value="${id}" ${id === S.empId ? 'selected' : ''}>${esc(e.nome)}</option>`)
@@ -747,8 +752,8 @@ function formLead(l, corretores) {
   const novo = !l.id;
   abrirModal(`<h2>${novo ? 'Novo cliente' : esc(l.nome)}</h2>
     <form id="flead"><div class="grid">
-      <label>Nome do cliente<input name="nome" required value="${esc(l.nome)}" ${novo || isAdmin() ? '' : 'readonly'}></label>
-      <label>WhatsApp<input name="telefone" required inputmode="tel" value="${esc(l.telefone)}" ${novo || isAdmin() ? '' : 'readonly'}></label>
+      <label>Nome do cliente<input name="nome" required value="${esc(l.nome)}" ${novo || isEquipe() ? '' : 'readonly'}></label>
+      <label>WhatsApp<input name="telefone" required inputmode="tel" value="${esc(l.telefone)}" ${novo || isEquipe() ? '' : 'readonly'}></label>
       <label>Interesse (quadra/lote)<input name="interesse" value="${esc(l.interesse)}"></label>
       <label>Valor proposto (R$)<input name="valorProposto" inputmode="decimal" value="${num(l.valorProposto) || ''}"></label>
       <label>Status<select name="status">${optSel(FUNIL.map((k) => [k, ROTULO_STATUS[k]]), l.status || 'novo', 'Novo')}</select></label>
@@ -757,15 +762,16 @@ function formLead(l, corretores) {
       <label>Perfil<select name="perfil">${optSel(PERFIS, l.perfil)}</select></label>
       <label>Pagamento / prazo<input name="pagamento" value="${esc(l.pagamento)}"></label>
       <label>Último contato<input name="dataUltimoContato" type="date" value="${esc(l.dataUltimoContato || '')}"></label>
-      ${isAdmin() || novo ? `<label>Origem<select name="origem">${optSel(ORIGENS, l.origem)}</select></label>
+      ${isEquipe() || novo ? `<label>Origem<select name="origem">${optSel(ORIGENS, l.origem)}</select></label>
       <label>ID tráfego (criativo/campanha)<input name="idTrafego" value="${esc(l.idTrafego)}" placeholder="ex.: IG-REELS-12"></label>` : ''}
-      ${isAdmin() ? `<label>Corretor<select name="corretorUid">${optSel(corretores.map((u) => [u.id, u.nome || u.email]), l.corretorUid, 'Sem corretor')}</select></label>
+      ${isEquipe() ? `<label>Corretor<select name="corretorUid">${optSel(corretores.map((u) => [u.id, u.nome || u.email]), l.corretorUid, 'Sem corretor')}</select></label>
       <label>Status repasse<input name="statusRepasse" value="${esc(l.statusRepasse)}"></label>` : ''}
     </div>
     <label>Motivo de não fechamento / observações<textarea name="motivo">${esc(l.motivo || l.obs || '')}</textarea></label>
     <label>Anotações do atendimento<textarea name="notas">${esc(l.notas)}</textarea></label>
     <div class="linha"><button name="acao" value="contato">Salvar e registrar contato hoje</button><button class="sec" name="acao" value="salvar">Só salvar</button>
-      ${l.telefone ? `<a class="btn sec" href="${wa(l.telefone)}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ''}</div>
+      ${l.telefone ? `<a class="btn sec" href="${wa(l.telefone)}" target="_blank" rel="noopener">WhatsApp do cliente</a>` : ''}
+      ${(() => { const u = corretores.find((x) => x.id === l.corretorUid); return u?.telefone && !novo ? `<a class="btn sec" target="_blank" rel="noopener" href="${wa(u.telefone)}?text=${encodeURIComponent(`Olá ${u.nome || ''}! Cliente para você — ${l.nome} · WhatsApp ${l.telefone}${l.interesse ? ` · interesse ${l.interesse}` : ''}${l.origem ? ` · origem ${l.origem}` : ''}. Me retorne o andamento, por favor.`)}">Enviar ao corretor</a>` : ''; })()}</div>
     ${l.origem || l.idTrafego ? `<p class="mut">Origem: ${esc(l.origem || '—')}${l.idTrafego ? ` · ID tráfego ${esc(l.idTrafego)}` : ''}</p>` : ''}</form>`, (d) => {
     const form = $('#flead', d);
     let acao = 'contato';
@@ -778,13 +784,13 @@ function formLead(l, corretores) {
         score: f.score === '' ? null : Math.min(10, Math.max(0, num(f.score))), perfil: f.perfil, pagamento: f.pagamento,
         motivo: f.motivo, notas: f.notas, dataUltimoContato: acao === 'contato' ? hoje() : f.dataUltimoContato, atualizadoEm: serverTimestamp()
       };
-      if (novo || isAdmin()) Object.assign(campos, { nome: f.nome, telefone: f.telefone.replace(/\D/g, ''), origem: f.origem || '', idTrafego: (f.idTrafego || '').trim() });
-      if (isAdmin()) {
+      if (novo || isEquipe()) Object.assign(campos, { nome: f.nome, telefone: f.telefone.replace(/\D/g, ''), origem: f.origem || '', idTrafego: (f.idTrafego || '').trim() });
+      if (isEquipe()) {
         const u = corretores.find((x) => x.id === f.corretorUid);
         Object.assign(campos, { corretorUid: f.corretorUid || null, corretorNome: u ? u.nome || u.email : '', statusRepasse: f.statusRepasse });
       }
       const op = novo
-        ? addDoc(collection(db, 'leads'), { emp: S.empId, ...campos, ...(isAdmin() ? {} : { corretorUid: S.user.uid, corretorNome: meuNome() }), criadoEm: serverTimestamp() })
+        ? addDoc(collection(db, 'leads'), { emp: S.empId, ...campos, ...(isEquipe() ? {} : { corretorUid: S.user.uid, corretorNome: meuNome() }), criadoEm: serverTimestamp() })
         : updateDoc(doc(db, 'leads', l.id), campos);
       await op.then(() => { toast('Cliente salvo'); fecharModal(); render(); }).catch(falha);
     };
@@ -792,8 +798,9 @@ function formLead(l, corretores) {
 }
 
 VIEWS.leads = async (v) => {
-  const ls = await lista('leads');
-  const corretores = isAdmin() ? (await getDocs(collection(db, 'users'))).docs.map((x) => ({ id: x.id, ...x.data() })).filter((u) => u.ativo && u.role !== 'pendente') : [];
+  if (!isEquipe()) { v.innerHTML = '<div class="card">O CRM é exclusivo da equipe interna.</div>'; return; }
+  const ls = (await getDocs(query(collection(db, 'leads'), where('emp', '==', S.empId)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const corretores = isEquipe() ? (await getDocs(collection(db, 'users'))).docs.map((x) => ({ id: x.id, ...x.data() })).filter((u) => u.ativo && u.role !== 'pendente') : [];
   const F = (S.filtroCRM ||= { status: 'ativos', temp: '', busca: '' });
   const ativos = (l) => !['convertido', 'perdido'].includes(l.status);
   const termo = F.busca.trim().toLowerCase();
@@ -802,7 +809,7 @@ VIEWS.leads = async (v) => {
     && (!termo || `${l.nome} ${l.telefone} ${l.interesse} ${l.idTrafego}`.toLowerCase().includes(termo)))
     .sort((a, b) => (diasSemContato(b) ?? 999) - (diasSemContato(a) ?? 999));
   const atrasados = ls.filter((l) => ativos(l) && (diasSemContato(l) ?? 99) > 7).length;
-  const painel = isAdmin() ? painelTrafego(ls) : [];
+  const painel = isEquipe() ? painelTrafego(ls) : [];
   v.innerHTML = `<h1 class="tit-pag">CRM</h1>
   <div class="grid kpis">
     <div class="card"><div class="mut">Clientes ativos</div><div class="kpi">${ls.filter(ativos).length}</div></div>
@@ -810,7 +817,7 @@ VIEWS.leads = async (v) => {
     <div class="card"><div class="mut">Sem contato há +7 dias</div><div class="kpi" style="color:var(--erro)">${atrasados}</div></div>
     <div class="card"><div class="mut">Vendidos</div><div class="kpi">${ls.filter((l) => l.status === 'convertido').length}</div></div>
   </div>
-  ${isAdmin() ? `<details class="card painel-trafego" ${S.abrirPainel ? 'open' : ''}><summary><h2 style="display:inline">Conversão por ID de tráfego</h2></summary>
+  ${isEquipe() ? `<details class="card painel-trafego" ${S.abrirPainel ? 'open' : ''}><summary><h2 style="display:inline">Conversão por ID de tráfego</h2></summary>
     <p class="mut">Qualificado = temperatura quente ou score 7+. Visitas/propostas contam quem chegou nessa etapa ou além.</p>
     <div class="tab-wrap"><table><tr><th>ID tráfego</th><th>Leads</th><th>Qualificados</th><th>Visitas</th><th>Propostas</th><th>Vendas</th><th>Conversão</th></tr>
     ${painel.map((x) => `<tr><td>${esc(x.chave)}</td><td>${x.leads}</td><td>${x.qualificados}</td><td>${x.visitas}</td><td>${x.propostas}</td><td>${x.vendas}</td><td>${x.conversao.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</td></tr>`).join('') || '<tr><td colspan="7">Sem leads ainda.</td></tr>'}
@@ -823,14 +830,14 @@ VIEWS.leads = async (v) => {
       <label>Temperatura<select id="crm-temp">${optSel(TEMPERATURAS, F.temp, 'Todas')}</select></label>
       <button type="button" id="crm-novo">+ Novo cliente</button>
     </div>
-    <div class="tab-wrap"><table class="crm"><tr><th>Cliente</th><th>Interesse</th><th>Status</th><th>Temp.</th><th>Sem contato</th>${isAdmin() ? '<th>Corretor</th>' : ''}<th>Origem</th></tr>
+    <div class="tab-wrap"><table class="crm"><tr><th>Cliente</th><th>Interesse</th><th>Status</th><th>Temp.</th><th>Sem contato</th>${isEquipe() ? '<th>Corretor</th>' : ''}<th>Origem</th></tr>
     ${vis.map((l) => { const d = diasSemContato(l); return `<tr data-lead="${l.id}">
       <td><b>${esc(l.nome)}</b><div class="mut">${esc(l.telefone)}</div></td>
       <td>${esc(l.interesse || '—')}${num(l.valorProposto) ? `<div class="mut">${fmtBRL(l.valorProposto)}</div>` : ''}</td>
       <td><span class="tag st-${esc(l.status)}">${esc(ROTULO_STATUS[l.status] || l.status)}</span></td>
       <td>${chipTemp(l.temperatura)}${l.score !== null && l.score !== undefined && l.score !== '' ? `<div class="mut">score ${esc(l.score)}</div>` : ''}</td>
       <td class="${d !== null && d > 7 && ativos(l) ? 'atraso' : ''}">${d === null ? '—' : `${d} dia${d === 1 ? '' : 's'}`}</td>
-      ${isAdmin() ? `<td>${esc(l.corretorNome || '—')}</td>` : ''}
+      ${isEquipe() ? `<td>${esc(l.corretorNome || '—')}</td>` : ''}
       <td>${esc(l.origem || '—')}${l.idTrafego ? `<div class="mut">${esc(l.idTrafego)}</div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7">Nenhum cliente neste filtro.</td></tr>'}
     </table></div>
   </div>`;
@@ -942,10 +949,11 @@ VIEWS.admin = async (v) => {
     <h3>Corretores no rodízio de ${esc(c.nome)}</h3>
     ${corretores.map((u) => `<label><input type="checkbox" style="width:auto" data-rod="${u.id}" ${fila.includes(u.id) ? 'checked' : ''}> ${esc(u.nome || u.email)}</label>`).join('') || '<p class="mut">Nenhum corretor ativo.</p>'}
   </div>
-  <div class="card"><h2>Corretores</h2><div class="tab-wrap"><table><tr><th>Nome</th><th>Contato</th><th>CRECI</th><th>Parceria</th><th>Situação</th><th></th></tr>
+  <div class="card"><h2>Usuários do portal</h2><p class="mut">"Equipe interna" vê o CRM; "Corretor parceiro" não. Aprovar dá acesso como corretor parceiro.</p><div class="tab-wrap"><table><tr><th>Nome</th><th>Contato</th><th>CRECI</th><th>Parceria</th><th>Situação</th><th></th></tr>
     ${users.map((u) => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}<div class="mut">${esc(u.telefone)}</div></td><td>${esc(u.creci)}</td>
       <td>${(u.parcerias || []).map((p) => esc(nomeParceria(p))).join('<br>') || '<span class="mut">—</span>'}</td>
-      <td>${u.role === 'pendente' ? '<span class="tag reservado">pendente</span>' : u.ativo ? `<span class="tag disponivel">${esc(u.role)}</span>` : '<span class="tag vendido">inativo</span>'}</td>
+      <td>${u.role === 'pendente' ? '<span class="tag reservado">pendente</span>' : !u.ativo ? '<span class="tag vendido">inativo</span>'
+        : u.id === S.user.uid ? '<span class="tag disponivel">administrador</span>' : `<select data-papel="${u.id}" aria-label="Papel">${PAPEIS.map(([k, n]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`}</td>
       <td>${u.id === S.user.uid ? '' : u.ativo ? `<button class="perigo" data-off="${u.id}">Desativar</button>` : `<button data-on="${u.id}">Aprovar</button>`}</td></tr>`).join('')}
   </table></div></div>
   ${S.empId ? `<div class="card"><h2>Importar / atualizar lotes</h2>
@@ -991,6 +999,8 @@ VIEWS.admin = async (v) => {
     await carregarEmps(); shell();
   };
   on('[data-on]', (b) => updateDoc(doc(db, 'users', b.dataset.on), { role: 'corretor', ativo: true }).then(render));
+  v.querySelectorAll('[data-papel]').forEach((sel) => (sel.onchange = () => updateDoc(doc(db, 'users', sel.dataset.papel), { role: sel.value })
+    .then(() => toast(`Papel alterado para ${PAPEIS.find(([k]) => k === sel.value)[1]}`)).catch(falha)));
   on('[data-off]', (b) => confirm('Desativar este acesso?') ? updateDoc(doc(db, 'users', b.dataset.off), { ativo: false }).then(render) : Promise.resolve());
   on('[data-va]', async (b) => {
     const x = vs.find((y) => y.id === b.dataset.va);

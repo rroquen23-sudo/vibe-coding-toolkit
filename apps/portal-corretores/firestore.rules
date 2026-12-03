@@ -8,7 +8,11 @@ service cloud.firestore {
     function perfil() { return get(perfilPath()).data; }
     function isAdmin() { return signed() && exists(perfilPath()) && perfil().role == 'admin'; }
     function isCorretor() {
-      return signed() && exists(perfilPath()) && perfil().role in ['corretor', 'admin'] && perfil().ativo == true;
+      return signed() && exists(perfilPath()) && perfil().role in ['corretor', 'equipe', 'admin'] && perfil().ativo == true;
+    }
+    // Equipe interna: acesso ao CRM. Corretor parceiro não lê nem grava leads.
+    function isEquipe() {
+      return signed() && exists(perfilPath()) && perfil().role in ['equipe', 'admin'] && perfil().ativo == true;
     }
     function uid() { return request.auth.uid; }
     function criaPraSi() { return request.resource.data.corretorUid == uid(); }
@@ -22,7 +26,7 @@ service cloud.firestore {
     }
 
     match /users/{id} {
-      allow read: if (signed() && uid() == id) || isAdmin();
+      allow read: if (signed() && uid() == id) || isEquipe();
       allow create: if signed() && uid() == id
         && request.resource.data.role == 'pendente' && request.resource.data.ativo == false
         && parceriasValidas();
@@ -79,14 +83,10 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // CRM: corretor cadastra os próprios clientes e atualiza o atendimento; origem, ID de tráfego,
-    // corretor e repasse só o Admin altera (métricas de tráfego confiáveis).
+    // CRM: exclusivo da equipe interna (e admin). Exclusão só o admin.
     match /leads/{id} {
-      allow read: if isAdmin() || (isCorretor() && ehDono());
-      allow create: if isAdmin() || (isCorretor() && criaPraSi());
+      allow read, create, update: if isEquipe();
       allow delete: if isAdmin();
-      allow update: if isAdmin() || (isCorretor() && ehDono() && soCampos(['status', 'notas', 'atualizadoEm', 'interesse',
-        'valorProposto', 'temperatura', 'score', 'perfil', 'pagamento', 'motivo', 'dataUltimoContato']));
     }
 
     match /precadastros/{id} {
