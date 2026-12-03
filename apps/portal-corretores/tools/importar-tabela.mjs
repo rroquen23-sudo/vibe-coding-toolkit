@@ -53,7 +53,7 @@ const atuais = resp.filter((x) => x.document).map(({ document: d }) => ({
 }));
 const { ops, resumo } = planejarTabelaPP(linhas, atuais);
 console.log(`Tabela de ${arquivo.dataTabela || 'data não informada'}: ${linhas.length} lotes na tabela, ${atuais.length} já gravados.`);
-console.log(`Resultado ${simular ? 'previsto' : 'gravado'}: ${resumo.disponiveis} disponíveis, ${resumo.vendidos} vendidos, ${resumo.reservasMantidas} reservas mantidas.`);
+console.log(`Resultado ${simular ? 'previsto' : 'gravado'}: ${resumo.disponiveis} disponíveis, ${resumo.vendidos} vendidos, ${resumo.reservasMantidas} reservas mantidas, ${resumo.vendidosMantidos} vendidos mantidos.`);
 if (simular) process.exit(0);
 for (let i = 0; i < ops.length; i += 400) {
   await api(':commit', { writes: ops.slice(i, i + 400).map(([id, d]) => ({

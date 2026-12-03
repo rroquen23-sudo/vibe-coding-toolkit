@@ -102,18 +102,21 @@ export async function pngMapa(lotes, titulo) {
 // Plano de gravação da tabela oficial (usado pelo Admin e pela importação automática do GitHub).
 // linhas: saída de lerTabelaVendas; atuais: lotes do PP já gravados ({ id, quadra, lote, status }).
 // Lotes da tabela -> disponíveis com valores oficiais; demais lotes do mapa -> vendidos (se marcarAusentes).
-// Lote com reserva ativa nunca muda de situação.
+// Lote com reserva ativa nunca muda de situação, e lote já VENDIDO nunca volta a disponível sozinho
+// (evita vender duas vezes; corrigir uma venda lançada errada é manual, em "Editar lote").
 export function planejarTabelaPP(linhas, atuais, { emp = 'paraiso-prime', marcarAusentes = true } = {}) {
   const porChave = new Map(atuais.map((l) => [chaveLote(l.quadra, l.lote), l]));
   const naTabela = new Set(linhas.map((l) => chaveLote(l.quadra, l.lote)));
   const reservado = (k) => porChave.get(k)?.status === 'reservado';
   const ops = [];
-  const resumo = { disponiveis: 0, vendidos: 0, reservasMantidas: 0 };
+  const resumo = { disponiveis: 0, vendidos: 0, reservasMantidas: 0, vendidosMantidos: 0 };
   for (const l of linhas) {
     const k = chaveLote(l.quadra, l.lote);
     const atual = porChave.get(k);
     const novo = { emp, quadra: l.quadra, lote: atual?.lote ?? l.lote, area: l.area, preco: l.preco, tabela: l.tabela };
-    if (reservado(k)) resumo.reservasMantidas++; else { novo.status = 'disponivel'; resumo.disponiveis++; }
+    if (reservado(k)) resumo.reservasMantidas++;
+    else if (atual?.status === 'vendido') resumo.vendidosMantidos++;
+    else { novo.status = 'disponivel'; resumo.disponiveis++; }
     ops.push([atual?.id || idLote(emp, l.quadra, l.lote), novo]);
   }
   if (marcarAusentes) {

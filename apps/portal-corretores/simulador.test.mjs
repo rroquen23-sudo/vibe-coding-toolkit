@@ -18,7 +18,7 @@ test('regras padrão: 20% à vista, 10% no 12x com entrada mínima de 50%, finan
 });
 
 test('planos: à vista, 12x e os financiados que a tabela tem (sem 180x sem dado oficial)', () => {
-  assert.deepEqual(planosDoLote(lote, cfg).map((p) => p.id), ['avista', 'parcelado', 'f60', 'f120']);
+  assert.deepEqual(planosDoLote(lote, cfg).map((p) => p.id), ['avista', 'parcelado', 'f60', 'f120']); // sem 180 na tabela do lote
   const com180 = { ...lote, tabela: { ...lote.tabela, planos: [...lote.tabela.planos, { meses: 180, sem: 300, com: 0, anual: 0 }] } };
   assert.deepEqual(planosDoLote(com180, { ...cfg, planos: [60, 120, 180] }).map((p) => p.id), ['avista', 'parcelado', 'f60', 'f120', 'f180']);
 });

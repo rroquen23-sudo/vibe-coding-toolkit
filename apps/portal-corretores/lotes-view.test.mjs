@@ -29,14 +29,14 @@ test('lote sem preço mostra "Preço a confirmar" e não inventa parcelas', () =
   assert.doesNotMatch(html, /R\$/);
 });
 
-test('PP mostra só os planos de 60 e 120 meses, com entrada mínima da configuração', () => {
+test('PP mostra os planos de 60, 120 e 180 meses, com entrada mínima da configuração', () => {
   const p = parcelasLote(lotes[1], pp);
-  assert.deepEqual(p.planos.map((x) => x.meses), [60, 120]);
+  assert.deepEqual(p.planos.map((x) => x.meses), [60, 120, 180]);
   assert.equal(Math.round(p.entrada), Math.round(120000 * pp.entradaMinPct / 100));
   const html = cardLote(lotes[1], pp, 'eu');
   assert.match(html, /60 meses/);
   assert.match(html, /120 meses/);
-  assert.doesNotMatch(html, /180 meses/);
+  assert.match(html, /180 meses/);
 });
 
 test('reserva: só o próprio corretor vê que é dele', () => {
@@ -75,11 +75,11 @@ test('mapa do PP cobre as duas fases (414 lotes) sem lote repetido', async () =>
 
 test('tabela oficial: lê linhas coladas do Excel e o cartão usa os valores dela', async () => {
   const { lerTabelaVendas } = await import('./public/lotes-view.js');
-  const txt = 'QUADRA\tLOTE\tM²\nA1\t2\t450\t90\t40500\t2699,999973\t37800\t673,3333\t590\t1000\t468,6667\t388\t800\t72,33\t\t700';
+  const txt = 'QUADRA\tLOTE\tM²\nA1\t2\t450\t90\t40500\t2699,999973\t37800\t673,3333\t590\t1000\t468,6667\t388\t800\t\t\t700';
   const [l] = lerTabelaVendas(txt);
   assert.equal(lerTabelaVendas(txt).length, 1);
   assert.deepEqual({ q: l.quadra, n: l.lote, preco: l.preco, entrada: l.tabela.entrada }, { q: 'A1', n: '2', preco: 40500, entrada: 2700 });
-  assert.deepEqual(l.tabela.planos.map((x) => x.meses), [60, 120]);
+  assert.deepEqual(l.tabela.planos.map((x) => x.meses), [60, 120]); // 180 vazio na linha = sem plano 180
   const html = cardLote({ id: 't', ...l, status: 'disponivel' }, pp, 'eu');
   assert.match(html, /673,33/);
   assert.match(html, /5 anuais de R\$\s1\.000,00/);
@@ -94,10 +94,21 @@ test('plano da tabela: disponíveis, vendidos e reservas mantidas', async () => 
   const atuais = [{ id: 'old', quadra: 'A1', lote: '03', status: 'reservado' }, { id: 'v', quadra: 'D8', lote: '5', status: 'disponivel' },
     { id: 'r', quadra: 'C1', lote: '1', status: 'reservado' }];
   const { ops, resumo } = planejarTabelaPP(linhas, atuais);
-  assert.deepEqual(resumo, { disponiveis: 1, vendidos: 411, reservasMantidas: 2 });
+  assert.deepEqual(resumo, { disponiveis: 1, vendidos: 411, reservasMantidas: 2, vendidosMantidos: 0 });
   const porId = new Map(ops);
   assert.equal(porId.get('old').status, undefined);
   assert.equal(porId.get('old').lote, '03');
   assert.equal(porId.get('v').status, 'vendido');
   assert.ok(!porId.has('r'));
+});
+
+test('plano da tabela: lote já vendido não volta a disponível; 180x é lido da tabela', async () => {
+  const { planejarTabelaPP } = await import('./public/mapa-pp.js');
+  const { lerTabelaVendas } = await import('./public/lotes-view.js');
+  const [l] = lerTabelaVendas('A1\t2\t450\t90\t40500\t2700\t37800\t792.23\t708.9\t1000\t546.57\t465.9\t800\t473.23\t400.9\t700');
+  assert.deepEqual(l.tabela.planos.map((p) => p.meses), [60, 120, 180]);
+  const { ops, resumo } = planejarTabelaPP([l], [{ id: 'x', quadra: 'A1', lote: '2', status: 'vendido' }], { marcarAusentes: false });
+  assert.equal(resumo.vendidosMantidos, 1);
+  assert.equal(ops[0][1].status, undefined);
+  assert.equal(ops[0][1].preco, 40500);
 });
