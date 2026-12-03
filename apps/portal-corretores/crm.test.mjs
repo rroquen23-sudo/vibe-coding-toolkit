@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { lerTSV, lerPlanilhaCRM, painelTrafego, qualificado, diasSemContato, chegouEm } from './public/crm.js';
+
+const cab = ['ID', 'DATA DE ULTIMO CONTATO', 'NOME DO CLIENTE', '"INTERESSE \n(LOTE / QUADRA)"', 'TELEFONE', 'EMPREENDIMENTO', 'VALOR PROPOSTO',
+  'ORIGEM', 'PERFIL', 'ESTADO/STATUS', 'MOTIVO DE NAO FECHAMENTO', 'DIAS SEM CONTATO', 'PAGAMENTO / PRAZO', 'TEMPERATURA', 'SCORE',
+  'CORRETOR', 'STATUS REPASSE', 'LINK WHATSAPP CORRETOR', 'ID TRÁFEGO'].join('\t');
+const linha1 = ['1', '09/10/2026', 'Cliente Um', 'F7-09', '55 81 99999-0001', 'AGUAS DO VALE', 'R$ 55.000,00', 'INSTAGRAM', 'LAZER', 'VISITOU',
+  '"Indecisão entre\nempreendimentos"', '55', '', 'QUENTE', '', 'JAM', '', '📲 Abrir WhatsApp', 'AD-07'].join('\t');
+const linha2 = ['2', '13/10/2026', 'Cliente Dois', '', '5587900000002', 'PARAISO PRIME', 'R$ 25.000,00', 'TRÁFEGO PAGO', 'SEM INFO',
+  'AGUARDANDO SINAL', '', '51', '', '', '8', '', '', '', 'AD-07'].join('\t');
+const vazia = ['3', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''].join('\t');
+
+test('TSV colado do Sheets respeita células com quebra de linha entre aspas', () => {
+  const l = lerTSV('a\t"b\nc"\td\ne\tf');
+  assert.deepEqual(l, [['a', 'b\nc', 'd'], ['e', 'f']]);
+});
+
+test('planilha CRM vira leads do portal, ignorando linhas vazias', () => {
+  const ls = lerPlanilhaCRM([cab, linha1, linha2, vazia].join('\n'));
+  assert.equal(ls.length, 2);
+  const [a, b] = ls;
+  assert.deepEqual({ id: a.crmId, emp: a.emp, tel: a.telefone, valor: a.valorProposto, origem: a.origem, perfil: a.perfil, status: a.status,
+    temp: a.temperatura, corretor: a.corretorNome, trafego: a.idTrafego, data: a.dataUltimoContato },
+  { id: '1', emp: 'aguas-do-vale', tel: '5581999990001', valor: 55000, origem: 'Instagram', perfil: 'Lazer', status: 'visitou',
+    temp: 'Quente', corretor: 'Jam', trafego: 'AD-07', data: '2026-10-09' });
+  assert.equal(a.motivo, 'Indecisão entre\nempreendimentos');
+  assert.deepEqual([b.emp, b.origem, b.perfil, b.status, b.score], ['paraiso-prime', 'Tráfego pago', 'Sem info', 'aguardando_sinal', 8]);
+});
+
+test('qualificado = quente ou score alto; funil e dias sem contato', () => {
+  assert.equal(qualificado({ temperatura: 'Quente' }), true);
+  assert.equal(qualificado({ score: 7 }), true);
+  assert.equal(qualificado({ temperatura: 'Morna', score: 3 }), false);
+  assert.equal(chegouEm({ status: 'aguardando_sinal' }, 'proposta'), true);
+  assert.equal(chegouEm({ status: 'perdido' }, 'visitou'), false);
+  assert.equal(diasSemContato({ dataUltimoContato: '2026-12-01' }, new Date('2026-12-03T12:00:00')), 2);
+  assert.equal(diasSemContato({}), null);
+});
+
+test('painel por ID de tráfego soma leads, qualificados, propostas e vendas', () => {
+  const p = painelTrafego([
+    { idTrafego: 'AD-07', temperatura: 'Quente', status: 'visitou' },
+    { idTrafego: 'AD-07', score: 9, status: 'convertido' },
+    { idTrafego: 'AD-09', status: 'novo' },
+    { status: 'perdido' }
+  ]);
+  const ad7 = p.find((x) => x.chave === 'AD-07');
+  assert.deepEqual([ad7.leads, ad7.qualificados, ad7.visitas, ad7.propostas, ad7.vendas, ad7.conversao], [2, 2, 2, 1, 1, 50]);
+  assert.equal(p[0].chave, 'AD-07');
+  assert.ok(p.some((x) => x.chave === '(sem ID)' && x.perdidos === 1));
+});

@@ -79,10 +79,14 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // CRM: corretor cadastra os próprios clientes e atualiza o atendimento; origem, ID de tráfego,
+    // corretor e repasse só o Admin altera (métricas de tráfego confiáveis).
     match /leads/{id} {
       allow read: if isAdmin() || (isCorretor() && ehDono());
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isCorretor() && ehDono() && soCampos(['status', 'notas', 'atualizadoEm']));
+      allow create: if isAdmin() || (isCorretor() && criaPraSi());
+      allow delete: if isAdmin();
+      allow update: if isAdmin() || (isCorretor() && ehDono() && soCampos(['status', 'notas', 'atualizadoEm', 'interesse',
+        'valorProposto', 'temperatura', 'score', 'perfil', 'pagamento', 'motivo', 'dataUltimoContato']));
     }
 
     match /precadastros/{id} {
