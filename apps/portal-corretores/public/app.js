@@ -1083,14 +1083,14 @@ VIEWS.admin = async (v) => {
     if (!linhas.length) return toast('Nenhuma linha de lote reconhecida. Copie a partir da coluna QUADRA.', true);
     const { ops, resumo } = planejarTabelaPP(linhas, S.lotes.filter((l) => l.emp === S.empId),
       { emp: S.empId, marcarAusentes: $('#ausentes-vendidos').checked });
-    if (!confirm(`${resumo.disponiveis} lote(s) ficarão disponíveis com a tabela oficial${resumo.vendidos ? ` e ${resumo.vendidos} lote(s) serão marcados como VENDIDOS` : ''}${resumo.reservasMantidas ? ` (${resumo.reservasMantidas} reserva(s) mantida(s))` : ''}. Confirmar?`)) return;
+    if (!confirm(`${resumo.disponiveis} lote(s) ficarão disponíveis com a tabela oficial${resumo.vendidos ? ` e ${resumo.vendidos} lote(s) serão marcados como VENDIDOS` : ''}${resumo.reservasMantidas ? ` (${resumo.reservasMantidas} reserva(s) mantida(s))` : ''}${resumo.vendidosMantidos ? `; ${resumo.vendidosMantidos} lote(s) já vendido(s) continuam vendidos` : ''}. Confirmar?`)) return;
     try {
       for (let i = 0; i < ops.length; i += 400) {
         const b = writeBatch(db);
         ops.slice(i, i + 400).forEach(([id, d]) => b.set(doc(db, 'lotes', id), d, { merge: true }));
         await b.commit();
       }
-      toast(`Tabela importada: ${resumo.disponiveis} disponíveis, ${resumo.vendidos} vendidos${resumo.reservasMantidas ? `, ${resumo.reservasMantidas} reserva(s) mantida(s)` : ''}.`);
+      toast(`Tabela importada: ${resumo.disponiveis} disponíveis, ${resumo.vendidos} vendidos${resumo.reservasMantidas ? `, ${resumo.reservasMantidas} reserva(s) mantida(s)` : ''}${resumo.vendidosMantidos ? `, ${resumo.vendidosMantidos} vendido(s) mantido(s)` : ''}.`);
       $('#tabela-vendas').value = '';
     } catch (err) { falha(err); }
   };
