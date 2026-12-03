@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lerTSV, lerPlanilhaCRM, painelTrafego, qualificado, diasSemContato, chegouEm } from './public/crm.js';
+import { lerTSV, lerPlanilhaCRM, painelTrafego, qualificado, diasSemContato, chegouEm, statusEfetivo, configCRM, rotuloStatus } from './public/crm.js';
 
 const cab = ['ID', 'DATA DE ULTIMO CONTATO', 'NOME DO CLIENTE', '"INTERESSE \n(LOTE / QUADRA)"', 'TELEFONE', 'EMPREENDIMENTO', 'VALOR PROPOSTO',
   'ORIGEM', 'PERFIL', 'ESTADO/STATUS', 'MOTIVO DE NAO FECHAMENTO', 'DIAS SEM CONTATO', 'PAGAMENTO / PRAZO', 'TEMPERATURA', 'SCORE',
@@ -32,7 +32,8 @@ test('qualificado = quente ou score alto; funil e dias sem contato', () => {
   assert.equal(qualificado({ temperatura: 'Quente' }), true);
   assert.equal(qualificado({ score: 7 }), true);
   assert.equal(qualificado({ temperatura: 'Morna', score: 3 }), false);
-  assert.equal(chegouEm({ status: 'aguardando_sinal' }, 'proposta'), true);
+  const hoje = new Date('2026-12-03T12:00:00');
+  assert.equal(chegouEm({ status: 'aguardando_sinal', dataUltimoContato: '2026-12-01' }, 'proposta', undefined, hoje), true);
   assert.equal(chegouEm({ status: 'perdido' }, 'visitou'), false);
   assert.equal(diasSemContato({ dataUltimoContato: '2026-12-01' }, new Date('2026-12-03T12:00:00')), 2);
   assert.equal(diasSemContato({}), null);
@@ -42,11 +43,30 @@ test('painel por ID de tráfego soma leads, qualificados, propostas e vendas', (
   const p = painelTrafego([
     { idTrafego: 'AD-07', temperatura: 'Quente', status: 'visitou' },
     { idTrafego: 'AD-07', score: 9, status: 'convertido' },
-    { idTrafego: 'AD-09', status: 'novo' },
+    { idTrafego: 'AD-09', status: 'novo', dataUltimoContato: '2026-10-01' },
     { status: 'perdido' }
-  ]);
+  ], undefined, undefined, new Date('2026-12-03T12:00:00'));
   const ad7 = p.find((x) => x.chave === 'AD-07');
   assert.deepEqual([ad7.leads, ad7.qualificados, ad7.visitas, ad7.propostas, ad7.vendas, ad7.conversao], [2, 2, 2, 1, 1, 50]);
   assert.equal(p[0].chave, 'AD-07');
   assert.ok(p.some((x) => x.chave === '(sem ID)' && x.perdidos === 1));
+  assert.equal(p.find((x) => x.chave === 'AD-09').perdidos, 1); // 20+ dias sem contato
+});
+
+test('em andamento até 20 dias sem contato; depois conta como perdido (configurável)', () => {
+  const hoje = new Date('2026-12-03T12:00:00');
+  assert.equal(statusEfetivo({ status: 'proposta', dataUltimoContato: '2026-11-13' }, undefined, hoje), 'proposta');
+  assert.equal(statusEfetivo({ status: 'proposta', dataUltimoContato: '2026-11-12' }, undefined, hoje), 'perdido');
+  assert.equal(statusEfetivo({ status: 'convertido', dataUltimoContato: '2026-01-01' }, undefined, hoje), 'convertido');
+  assert.equal(statusEfetivo({ status: 'novo' }, undefined, hoje), 'novo');
+  assert.equal(statusEfetivo({ status: 'proposta', dataUltimoContato: '2026-11-12' }, configCRM({ diasParaPerdido: 30 }), hoje), 'proposta');
+});
+
+test('listas personalizadas: funil com etapas novas, Vendido e Perdido sempre no fim', () => {
+  const c = configCRM({ funil: ['Novo', 'Primeiro contato', 'Visitou', 'Perdido'], origens: ['Facebook', ' '], corretoresExtras: ['Jam'] });
+  assert.deepEqual(c.funil.map((e) => e.k), ['novo', 'primeiro_contato', 'visitou', 'convertido', 'perdido']);
+  assert.equal(rotuloStatus('primeiro_contato', c), 'Primeiro contato');
+  assert.deepEqual(c.origens, ['Facebook']);
+  assert.deepEqual(c.temperaturas, ['Fria', 'Morna', 'Quente']);
+  assert.equal(c.diasParaPerdido, 20);
 });

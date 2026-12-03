@@ -199,3 +199,7 @@ td.atraso{color:var(--erro);font-weight:700}
 .painel-trafego summary::before{content:'▸ ';color:var(--sub)}
 .painel-trafego[open] summary::before{content:'▾ '}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}
+
+table.crm .inl{min-width:110px;padding:4px 6px;font-size:13px}
+table.crm input.inl{min-width:90px}
+.tag.temp-quente{background:#c2410c}.tag.temp-morna{background:#e8b13a;color:#222}.tag.temp-fria{background:#3a86c8}
