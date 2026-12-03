@@ -188,3 +188,14 @@ pre{white-space:pre-wrap;background:var(--fundo);padding:10px;border-radius:8px}
 table.comp tr.atual td{background:var(--emp-cor-clara);font-weight:700}
 .acoes-sim{margin-top:14px}
 @media (prefers-color-scheme:dark){.dica{background:#3a3115;color:#f3dc9a}.cond{background:#173a29;color:#a8e6c4}}
+
+/* ---------- CRM ---------- */
+table.crm tr[data-lead]{cursor:pointer}
+table.crm tr[data-lead]:hover td{background:var(--emp-cor-clara)}
+td.atraso{color:var(--erro);font-weight:700}
+.tag.temp-quente{background:#c2410c}.tag.temp-morna{background:#e8b13a;color:#222}.tag.temp-fria{background:#3a86c8}
+.tag.st-convertido{background:var(--ok)}.tag.st-perdido{background:var(--erro)}.tag.st-proposta,.tag.st-aguardando_sinal{background:var(--emp-cor)}
+.painel-trafego summary{cursor:pointer;list-style:none}
+.painel-trafego summary::before{content:'▸ ';color:var(--sub)}
+.painel-trafego[open] summary::before{content:'▾ '}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}

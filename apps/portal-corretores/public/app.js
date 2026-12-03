@@ -11,7 +11,8 @@ import { firebaseConfig } from './firebase-config.js';
 import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLote } from './regras.js';
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
 import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
-import { planosDoLote, descontoLiberado, calcularSimulacao } from './simulador.js';
+import { planosDoLote, descontoLiberado, calcularSimulacao, degrausDoPlano, entradaMinima } from './simulador.js';
+import { FUNIL, ROTULO_STATUS, ORIGENS, PERFIS, TEMPERATURAS, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego } from './crm.js';
 const LOGOS = {
   'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
   'aguas-do-vale': ['img/logo-aguas-do-vale.jpg', 'Condomínio Águas do Vale', 560, 276]
@@ -29,7 +30,6 @@ const dt = (t) => (t?.toDate ? t.toDate() : t ? new Date(t) : null);
 const dtFmt = (t) => (dt(t) ? dt(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const wa = (tel) => `https://wa.me/${String(tel || '').replace(/\D/g, '')}`;
 const STATUS_LOTE = { disponivel: 'Disponível', reservado: 'Reservado', vendido: 'Vendido' };
-const STATUS_LEAD = ['novo', 'em_atendimento', 'visita_agendada', 'proposta', 'convertido', 'perdido'];
 const rotulo = (s) => String(s || '').replace(/_/g, ' ');
 
 function toast(msg, erro = false) {
@@ -196,7 +196,7 @@ async function carregarEmps() {
 
 const TABS = [
   ['lotes', 'Disponibilidade'], ['simulador', 'Simulador'], ['reservas', 'Reservas'], ['vendas', 'Vendas'],
-  ['leads', 'Leads'], ['agenda', 'Agenda'], ['precad', 'Pré-cadastros'], ['comissoes', 'Comissões']
+  ['leads', 'CRM'], ['agenda', 'Agenda'], ['precad', 'Pré-cadastros'], ['comissoes', 'Comissões']
 ];
 
 function shell() {
@@ -596,31 +596,34 @@ VIEWS.simulador = async (v) => {
     if (!planos.some((p) => p.id === S.sim.plano)) S.sim.plano = planos.find((p) => p.id.startsWith('f'))?.id || planos[0].id;
     const esp = especiais.filter((x) => x.loteId === l.id).sort((a, b) => b.desconto - a.desconto)[0];
     const args = { lote: l, cfg: c, especialPct: esp ? num(esp.desconto) : 0 };
-    const entradaArgs = S.sim.entradaValor !== undefined ? { entradaValor: S.sim.entradaValor } : { entradaPct: S.sim.entradaPct ?? c.entradaMinPct };
+    const minAtual = entradaMinima(S.sim.plano, c);
+    if (S.sim.entradaPct !== null && S.sim.entradaPct !== undefined && S.sim.entradaPct < minAtual) S.sim.entradaPct = null;
+    const pctAtual = S.sim.entradaPct ?? minAtual;
+    const entradaArgs = S.sim.entradaValor !== undefined ? { entradaValor: S.sim.entradaValor } : { entradaPct: pctAtual };
     const r = calcularSimulacao({ ...args, plano: S.sim.plano, ...entradaArgs });
-    const degraus = (c.degrausEntrada || [c.entradaMinPct]).filter((d) => d >= c.entradaMinPct);
-    const proxima = S.sim.plano.startsWith('f') && (c.reguaEntrada || []).filter((d) => d.pct > r.descontoAuto).sort((a, b) => a.min - b.min)[0];
+    const degraus = degrausDoPlano(S.sim.plano, c);
+    const argsDoPlano = (p) => (S.sim.entradaValor !== undefined ? { entradaValor: S.sim.entradaValor } : { entradaPct: Math.max(pctAtual, entradaMinima(p, c)) });
     const cabecalho = (p) => {
-      const x = calcularSimulacao({ ...args, plano: p.id, ...entradaArgs });
+      const x = calcularSimulacao({ ...args, plano: p.id, ...argsDoPlano(p.id) });
       return p.id === 'avista' ? fmtBRL(x.total) : `${x.parcelas}x ${fmtBRL(x.parcelaSem)}`;
     };
-    const financiados = planos.filter((p) => p.id !== 'avista').map((p) => [p, calcularSimulacao({ ...args, plano: p.id, ...entradaArgs })]);
+    const financiados = planos.filter((p) => p.id.startsWith('f')).map((p) => [p, calcularSimulacao({ ...args, plano: p.id, ...entradaArgs })]);
     corpo.innerHTML = `
     <div class="card"><h2>2. Plano · Quadra ${esc(l.quadra)} · Lote ${esc(l.lote)}</h2>
       <p class="mut">${esc(l.area)} m² · valor de tabela ${fmtBRL(l.preco)}${l.status === 'reservado' ? ' · <span class="sitl meu">Reservado para você</span>' : ''}</p>
       <div class="planos-sim" role="radiogroup" aria-label="Plano">
         ${planos.map((p) => `<button type="button" role="radio" aria-checked="${p.id === S.sim.plano}" class="plano-card" data-plano="${p.id}">
           <span class="pn">${esc(p.nome)}</span><span class="pv">${cabecalho(p)}</span>
-          ${num(descontoLiberado({ plano: p.id, entradaPct: S.sim.entradaPct ?? c.entradaMinPct, cfg: c })) > 0 ? `<span class="pd">−${pctTxt(descontoLiberado({ plano: p.id, entradaPct: S.sim.entradaPct ?? c.entradaMinPct, cfg: c }))}</span>` : ''}
+          ${descontoLiberado({ plano: p.id, cfg: c }) > 0 ? `<span class="pd">−${pctTxt(descontoLiberado({ plano: p.id, cfg: c }))}${p.id === 'parcelado' ? ` · entrada ${pctTxt(entradaMinima('parcelado', c))}+` : ''}</span>` : ''}
         </button>`).join('')}
       </div>
       ${S.sim.plano !== 'avista' ? `<h3>3. Entrada</h3>
       <div class="filtros degraus" role="radiogroup" aria-label="Entrada">
-        ${degraus.map((d) => `<button type="button" role="radio" data-degrau="${d}" class="${S.sim.entradaValor === undefined && (S.sim.entradaPct ?? c.entradaMinPct) === d ? 'ativo' : ''}" aria-checked="${S.sim.entradaValor === undefined && (S.sim.entradaPct ?? c.entradaMinPct) === d}">${pctTxt(d)}${d === c.entradaMinPct ? ' (mínimo)' : ''}</button>`).join('')}
+        ${degraus.map((d) => `<button type="button" role="radio" data-degrau="${d}" class="${S.sim.entradaValor === undefined && pctAtual === d ? 'ativo' : ''}" aria-checked="${S.sim.entradaValor === undefined && pctAtual === d}">${pctTxt(d)}${d === minAtual ? ' (mínimo)' : ''}</button>`).join('')}
         <label class="outro-valor">Outro valor (R$)<input id="sim-outro" inputmode="decimal" value="${S.sim.entradaValor ?? ''}" placeholder="mín. ${fmtBRL(r.entradaMin)}"></label>
       </div>
-      ${r.entradaAjustada ? `<p class="aviso">Entrada abaixo do mínimo de ${pctTxt(c.entradaMinPct)}: ajustada para ${fmtBRL(r.entradaMin)}.</p>` : ''}
-      ${proxima ? `<p class="dica">💡 Com entrada de ${pctTxt(proxima.min)} o cliente ganha −${pctTxt(proxima.pct)} no valor do lote.</p>` : ''}` : ''}
+      ${r.entradaAjustada ? `<p class="aviso">Entrada abaixo do mínimo de ${pctTxt(minAtual)}: ajustada para ${fmtBRL(r.entradaMin)}.</p>` : ''}
+      ${S.sim.plano.startsWith('f') ? '<p class="dica">💡 No financiado não há desconto no lote: cada real a mais de entrada reduz o saldo e a parcela é recalculada (Tabela Price, juros do lote).</p>' : ''}` : ''}
     </div>
     <div class="card resultado-sim">
       <div class="linha" style="justify-content:space-between"><h2>Resultado</h2>
@@ -733,27 +736,111 @@ VIEWS.vendas = async (v) => {
 };
 
 // ---------- leads ----------
+// CRM: substitui a planilha. Cada corretor vê e edita só os próprios clientes; o Admin vê tudo e o painel de tráfego.
+const optSel = (lista, atual, vazio = '—') => `<option value="">${vazio}</option>${lista.map((x) => {
+  const [v, n] = Array.isArray(x) ? x : [x, x];
+  return `<option value="${esc(v)}" ${v === atual ? 'selected' : ''}>${esc(n)}</option>`;
+}).join('')}`;
+const chipTemp = (t) => (t ? `<span class="tag temp-${esc(t).toLowerCase()}">${esc(t)}</span>` : '');
+
+function formLead(l, corretores) {
+  const novo = !l.id;
+  abrirModal(`<h2>${novo ? 'Novo cliente' : esc(l.nome)}</h2>
+    <form id="flead"><div class="grid">
+      <label>Nome do cliente<input name="nome" required value="${esc(l.nome)}" ${novo || isAdmin() ? '' : 'readonly'}></label>
+      <label>WhatsApp<input name="telefone" required inputmode="tel" value="${esc(l.telefone)}" ${novo || isAdmin() ? '' : 'readonly'}></label>
+      <label>Interesse (quadra/lote)<input name="interesse" value="${esc(l.interesse)}"></label>
+      <label>Valor proposto (R$)<input name="valorProposto" inputmode="decimal" value="${num(l.valorProposto) || ''}"></label>
+      <label>Status<select name="status">${optSel(FUNIL.map((k) => [k, ROTULO_STATUS[k]]), l.status || 'novo', 'Novo')}</select></label>
+      <label>Temperatura<select name="temperatura">${optSel(TEMPERATURAS, l.temperatura)}</select></label>
+      <label>Score (0 a 10)<input name="score" type="number" min="0" max="10" value="${l.score ?? ''}"></label>
+      <label>Perfil<select name="perfil">${optSel(PERFIS, l.perfil)}</select></label>
+      <label>Pagamento / prazo<input name="pagamento" value="${esc(l.pagamento)}"></label>
+      <label>Último contato<input name="dataUltimoContato" type="date" value="${esc(l.dataUltimoContato || '')}"></label>
+      ${isAdmin() || novo ? `<label>Origem<select name="origem">${optSel(ORIGENS, l.origem)}</select></label>
+      <label>ID tráfego (criativo/campanha)<input name="idTrafego" value="${esc(l.idTrafego)}" placeholder="ex.: IG-REELS-12"></label>` : ''}
+      ${isAdmin() ? `<label>Corretor<select name="corretorUid">${optSel(corretores.map((u) => [u.id, u.nome || u.email]), l.corretorUid, 'Sem corretor')}</select></label>
+      <label>Status repasse<input name="statusRepasse" value="${esc(l.statusRepasse)}"></label>` : ''}
+    </div>
+    <label>Motivo de não fechamento / observações<textarea name="motivo">${esc(l.motivo || l.obs || '')}</textarea></label>
+    <label>Anotações do atendimento<textarea name="notas">${esc(l.notas)}</textarea></label>
+    <div class="linha"><button name="acao" value="contato">Salvar e registrar contato hoje</button><button class="sec" name="acao" value="salvar">Só salvar</button>
+      ${l.telefone ? `<a class="btn sec" href="${wa(l.telefone)}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ''}</div>
+    ${l.origem || l.idTrafego ? `<p class="mut">Origem: ${esc(l.origem || '—')}${l.idTrafego ? ` · ID tráfego ${esc(l.idTrafego)}` : ''}</p>` : ''}</form>`, (d) => {
+    const form = $('#flead', d);
+    let acao = 'contato';
+    form.querySelectorAll('button[name=acao]').forEach((b) => (b.onclick = () => { acao = b.value; }));
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const f = dados(form);
+      const campos = {
+        interesse: f.interesse, valorProposto: num(f.valorProposto), status: f.status || 'novo', temperatura: f.temperatura,
+        score: f.score === '' ? null : Math.min(10, Math.max(0, num(f.score))), perfil: f.perfil, pagamento: f.pagamento,
+        motivo: f.motivo, notas: f.notas, dataUltimoContato: acao === 'contato' ? hoje() : f.dataUltimoContato, atualizadoEm: serverTimestamp()
+      };
+      if (novo || isAdmin()) Object.assign(campos, { nome: f.nome, telefone: f.telefone.replace(/\D/g, ''), origem: f.origem || '', idTrafego: (f.idTrafego || '').trim() });
+      if (isAdmin()) {
+        const u = corretores.find((x) => x.id === f.corretorUid);
+        Object.assign(campos, { corretorUid: f.corretorUid || null, corretorNome: u ? u.nome || u.email : '', statusRepasse: f.statusRepasse });
+      }
+      const op = novo
+        ? addDoc(collection(db, 'leads'), { emp: S.empId, ...campos, ...(isAdmin() ? {} : { corretorUid: S.user.uid, corretorNome: meuNome() }), criadoEm: serverTimestamp() })
+        : updateDoc(doc(db, 'leads', l.id), campos);
+      await op.then(() => { toast('Cliente salvo'); fecharModal(); render(); }).catch(falha);
+    };
+  });
+}
+
 VIEWS.leads = async (v) => {
   const ls = await lista('leads');
-  const filtro = S.filtroLead || 'ativos';
-  const vis = ls.filter((l) => filtro === 'todos' || (filtro === 'convertido' ? l.status === 'convertido'
-    : filtro === 'novo' ? l.status === 'novo' : !['convertido', 'perdido'].includes(l.status)));
-  v.innerHTML = `<div class="card"><div class="linha" style="justify-content:space-between"><h2>Leads</h2>
-    <select id="flt" style="width:auto">${[['ativos', 'Em andamento'], ['novo', 'Novos'], ['convertido', 'Convertidos'], ['todos', 'Todos']]
-      .map(([k, n]) => `<option value="${k}" ${k === filtro ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-    <p class="mut">Novos: ${ls.filter((l) => l.status === 'novo').length} · Convertidos: ${ls.filter((l) => l.status === 'convertido').length} · Total: ${ls.length}</p>
-    <div class="tab-wrap"><table><tr><th>Recebido</th><th>Cliente</th><th>Interesse</th>${isAdmin() ? '<th>Corretor</th>' : ''}<th>Status</th><th>Notas</th></tr>
-    ${vis.map((l) => `<tr><td>${dtFmt(l.criadoEm)}</td>
-      <td>${esc(l.nome)}<div><a href="${wa(l.telefone)}" target="_blank" rel="noopener">WhatsApp ${esc(l.telefone)}</a></div><div class="mut">${esc(l.origem)}</div></td>
-      <td>${esc(l.interesse)}<div class="mut">${esc(l.obs)}</div></td>${isAdmin() ? `<td>${esc(l.corretorNome || '—')}</td>` : ''}
-      <td><select data-st="${l.id}">${STATUS_LEAD.map((s) => `<option value="${s}" ${s === l.status ? 'selected' : ''}>${rotulo(s)}</option>`).join('')}</select></td>
-      <td><textarea data-nt="${l.id}" style="min-height:40px">${esc(l.notas)}</textarea></td></tr>`).join('') || '<tr><td colspan="6">Nenhum lead.</td></tr>'}
-    </table></div></div>`;
-  $('#flt').onchange = (e) => { S.filtroLead = e.target.value; render(); };
-  const salvar = (id, campo, valor) => updateDoc(doc(db, 'leads', id), { [campo]: valor, atualizadoEm: serverTimestamp() })
-    .then(() => toast('Lead atualizado')).catch(falha);
-  v.querySelectorAll('[data-st]').forEach((s) => (s.onchange = () => salvar(s.dataset.st, 'status', s.value)));
-  v.querySelectorAll('[data-nt]').forEach((t) => (t.onchange = () => salvar(t.dataset.nt, 'notas', t.value)));
+  const corretores = isAdmin() ? (await getDocs(collection(db, 'users'))).docs.map((x) => ({ id: x.id, ...x.data() })).filter((u) => u.ativo && u.role !== 'pendente') : [];
+  const F = (S.filtroCRM ||= { status: 'ativos', temp: '', busca: '' });
+  const ativos = (l) => !['convertido', 'perdido'].includes(l.status);
+  const termo = F.busca.trim().toLowerCase();
+  const vis = ls.filter((l) => (F.status === 'todos' || (F.status === 'ativos' ? ativos(l) : l.status === F.status))
+    && (!F.temp || l.temperatura === F.temp)
+    && (!termo || `${l.nome} ${l.telefone} ${l.interesse} ${l.idTrafego}`.toLowerCase().includes(termo)))
+    .sort((a, b) => (diasSemContato(b) ?? 999) - (diasSemContato(a) ?? 999));
+  const atrasados = ls.filter((l) => ativos(l) && (diasSemContato(l) ?? 99) > 7).length;
+  const painel = isAdmin() ? painelTrafego(ls) : [];
+  v.innerHTML = `<h1 class="tit-pag">CRM</h1>
+  <div class="grid kpis">
+    <div class="card"><div class="mut">Clientes ativos</div><div class="kpi">${ls.filter(ativos).length}</div></div>
+    <div class="card"><div class="mut">Qualificados</div><div class="kpi" style="color:var(--ok)">${ls.filter((l) => ativos(l) && qualificado(l)).length}</div></div>
+    <div class="card"><div class="mut">Sem contato há +7 dias</div><div class="kpi" style="color:var(--erro)">${atrasados}</div></div>
+    <div class="card"><div class="mut">Vendidos</div><div class="kpi">${ls.filter((l) => l.status === 'convertido').length}</div></div>
+  </div>
+  ${isAdmin() ? `<details class="card painel-trafego" ${S.abrirPainel ? 'open' : ''}><summary><h2 style="display:inline">Conversão por ID de tráfego</h2></summary>
+    <p class="mut">Qualificado = temperatura quente ou score 7+. Visitas/propostas contam quem chegou nessa etapa ou além.</p>
+    <div class="tab-wrap"><table><tr><th>ID tráfego</th><th>Leads</th><th>Qualificados</th><th>Visitas</th><th>Propostas</th><th>Vendas</th><th>Conversão</th></tr>
+    ${painel.map((x) => `<tr><td>${esc(x.chave)}</td><td>${x.leads}</td><td>${x.qualificados}</td><td>${x.visitas}</td><td>${x.propostas}</td><td>${x.vendas}</td><td>${x.conversao.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</td></tr>`).join('') || '<tr><td colspan="7">Sem leads ainda.</td></tr>'}
+    </table></div></details>` : ''}
+  <div class="card">
+    <div class="linha filtros-topo">
+      <label class="busca">Buscar<input id="crm-busca" type="search" placeholder="Nome, telefone, lote ou ID tráfego" value="${esc(F.busca)}"></label>
+      <label>Status<select id="crm-st">${[['ativos', 'Em andamento'], ...FUNIL.map((k) => [k, ROTULO_STATUS[k]]), ['todos', 'Todos']]
+        .map(([k, n]) => `<option value="${k}" ${k === F.status ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label>Temperatura<select id="crm-temp">${optSel(TEMPERATURAS, F.temp, 'Todas')}</select></label>
+      <button type="button" id="crm-novo">+ Novo cliente</button>
+    </div>
+    <div class="tab-wrap"><table class="crm"><tr><th>Cliente</th><th>Interesse</th><th>Status</th><th>Temp.</th><th>Sem contato</th>${isAdmin() ? '<th>Corretor</th>' : ''}<th>Origem</th></tr>
+    ${vis.map((l) => { const d = diasSemContato(l); return `<tr data-lead="${l.id}">
+      <td><b>${esc(l.nome)}</b><div class="mut">${esc(l.telefone)}</div></td>
+      <td>${esc(l.interesse || '—')}${num(l.valorProposto) ? `<div class="mut">${fmtBRL(l.valorProposto)}</div>` : ''}</td>
+      <td><span class="tag st-${esc(l.status)}">${esc(ROTULO_STATUS[l.status] || l.status)}</span></td>
+      <td>${chipTemp(l.temperatura)}${l.score !== null && l.score !== undefined && l.score !== '' ? `<div class="mut">score ${esc(l.score)}</div>` : ''}</td>
+      <td class="${d !== null && d > 7 && ativos(l) ? 'atraso' : ''}">${d === null ? '—' : `${d} dia${d === 1 ? '' : 's'}`}</td>
+      ${isAdmin() ? `<td>${esc(l.corretorNome || '—')}</td>` : ''}
+      <td>${esc(l.origem || '—')}${l.idTrafego ? `<div class="mut">${esc(l.idTrafego)}</div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7">Nenhum cliente neste filtro.</td></tr>'}
+    </table></div>
+  </div>`;
+  const pd = v.querySelector('.painel-trafego');
+  if (pd) pd.ontoggle = () => { S.abrirPainel = pd.open; };
+  $('#crm-busca').onchange = (e) => { F.busca = e.target.value; render(); };
+  $('#crm-st').onchange = (e) => { F.status = e.target.value; render(); };
+  $('#crm-temp').onchange = (e) => { F.temp = e.target.value; render(); };
+  $('#crm-novo').onclick = () => formLead({ status: 'novo' }, corretores);
+  v.querySelectorAll('[data-lead]').forEach((tr) => (tr.onclick = () => formLead(ls.find((l) => l.id === tr.dataset.lead), corretores)));
 };
 
 // ---------- agenda ----------
@@ -847,7 +934,8 @@ VIEWS.admin = async (v) => {
   </div>
   <div class="card"><h2>Distribuir lead (rodízio)</h2><form id="fl"><div class="grid">
     <label>Nome<input name="nome" required></label><label>WhatsApp<input name="telefone" required></label>
-    <label>Origem<input name="origem" value="TRÁFEGO PAGO"></label><label>Interesse<input name="interesse"></label></div>
+    <label>Origem<select name="origem">${optSel(ORIGENS, 'Tráfego pago')}</select></label><label>ID tráfego<input name="idTrafego" placeholder="ex.: IG-REELS-12"></label>
+    <label>Interesse<input name="interesse"></label></div>
     <label>Observação<input name="obs"></label>
     <label>Corretor<select name="corretor"><option value="">Próximo do rodízio</option>${corretores.map((u) => `<option value="${u.id}">${esc(u.nome || u.email)}</option>`).join('')}</select></label>
     <button>Criar e distribuir</button></form>
@@ -863,6 +951,9 @@ VIEWS.admin = async (v) => {
   ${S.empId ? `<div class="card"><h2>Importar / atualizar lotes</h2>
     <p class="mut">Uma linha por lote: <code>quadra;lote;area;preco;status</code> (status: disponivel, reservado ou vendido). Pode colar direto do Google Sheets (colunas separadas por tab). Preço vazio aparece como "Preço a confirmar". Para ajustar um lote só, toque nele na aba Disponibilidade e use "Editar lote".</p>
     <textarea id="csv" placeholder="A;1;360;89900;disponivel"></textarea><button id="imp">Importar</button></div>
+  <div class="card"><h2>Importar clientes da planilha CRM</h2>
+    <p class="mut">Abra a PLANILHA CRM, selecione da linha do cabeçalho (ID, DATA…) até o último cliente, copie e cole abaixo. Cada cliente vai para o empreendimento da coluna EMPREENDIMENTO; reimportar atualiza pelo ID, sem duplicar. O corretor é ligado pelo nome cadastrado no portal.</p>
+    <textarea id="crm-colar" placeholder="ID	DATA DE ULTIMO CONTATO	NOME DO CLIENTE	…"></textarea><button id="imp-crm">Importar clientes</button></div>
   ${S.empId === 'paraiso-prime' ? `<div class="card"><h2>Tabela de vendas oficial (colar do Excel)</h2>
     <p class="mut">Abra a planilha "TABELA GERAL", selecione as linhas dos lotes (da coluna QUADRA até "COM ANUAIS" de 10 anos), copie e cole abaixo. Cabeçalhos são ignorados.
     Os lotes da tabela ficam <b>disponíveis</b> com preço, entrada e parcelas oficiais. Lotes com reserva ativa não mudam de situação.</p>
@@ -883,9 +974,10 @@ VIEWS.admin = async (v) => {
     <label>Degraus de entrada % (separe com ;)<input name="degrausEntrada" value="${esc((c.degrausEntrada || []).map((d) => String(d).replace('.', ',')).join('; '))}"></label>
     <label>Desconto à vista %<input name="descontoAvistaPct" value="${c.descontoAvistaPct ?? 0}"></label>
     <label>Desconto ${c.parcelasSemJurosMax}x sem juros %<input name="descontoParceladoPct" value="${c.descontoParceladoPct ?? 0}"></label>
+    <label>Entrada mínima no ${c.parcelasSemJurosMax}x %<input name="parceladoEntradaMinPct" value="${c.parceladoEntradaMinPct ?? 50}"></label>
     <label>Validade da condição especial (h)<input name="validadeCondicaoHoras" value="${c.validadeCondicaoHoras ?? 48}"></label>
     <label>Validade da proposta (dias)<input name="validadePropostaDias" value="${c.validadePropostaDias ?? 3}"></label></div>
-    <label>Régua de desconto por entrada no financiado (entrada%:desconto%, separe com ;  ex.: 10:1; 20:2,5; 30:3,5). Vazio = sem desconto automático<input name="reguaEntrada" value="${esc((c.reguaEntrada || []).map((d) => `${String(d.min).replace('.', ',')}:${String(d.pct).replace('.', ',')}`).join('; '))}"></label>
+    <p class="mut">Desconto automático só à vista e no ${c.parcelasSemJurosMax}x (com a entrada mínima abaixo). Financiado não tem desconto; qualquer condição acima disso é pedida no portal e aprovada pela coordenação.</p>
     <label>Nota de reajuste (aparece no rodapé da tabela, na simulação e na proposta)<textarea name="notaReajuste">${esc(c.notaReajuste)}</textarea></label>
     <label>Faixas de comissão (min:%, separadas por vírgula)<input name="faixas" value="${c.faixasComissao.map((f) => `${f.min}:${f.pct}`).join(', ')}"></label>
     <label>Modelo de proposta (use {quadra} {lote} {area} {preco} {corretor} {empreendimento})<textarea name="modeloProposta">${esc(c.modeloProposta)}</textarea></label>
@@ -939,11 +1031,41 @@ VIEWS.admin = async (v) => {
         });
       }
       await addDoc(collection(db, 'leads'), {
-        emp: S.empId, nome: f.nome, telefone: f.telefone.replace(/\D/g, ''), origem: f.origem, interesse: f.interesse, obs: f.obs,
+        emp: S.empId, nome: f.nome, telefone: f.telefone.replace(/\D/g, ''), origem: f.origem, idTrafego: (f.idTrafego || '').trim(), interesse: f.interesse, obs: f.obs,
+        dataUltimoContato: hoje(),
         status: 'novo', notas: '', corretorUid, corretorNome: nomeDe(corretorUid), criadoEm: serverTimestamp()
       });
       toast(`Lead enviado para ${nomeDe(corretorUid)}`);
       e.target.reset();
+    } catch (err) { falha(err); }
+  };
+  if ($('#imp-crm')) $('#imp-crm').onclick = async () => {
+    const leads = lerPlanilhaCRM($('#crm-colar').value);
+    if (!leads.length) return toast('Não achei o cabeçalho "NOME DO CLIENTE". Copie a partir da linha do cabeçalho.', true);
+    const semEmp = leads.filter((l) => !l.emp).length;
+    const ativos = users.filter((u) => u.ativo && u.role !== 'pendente');
+    const acharCorretor = (nome) => {
+      const n = String(nome || '').trim().toLowerCase();
+      return n ? ativos.find((u) => String(u.nome || '').toLowerCase().split(' ')[0] === n.split(' ')[0]) : null;
+    };
+    if (!confirm(`${leads.length} cliente(s) serão importados${semEmp ? ` (${semEmp} sem empreendimento irão para ${c.nome})` : ''}. Confirmar?`)) return;
+    try {
+      let semCorretor = 0;
+      for (let i = 0; i < leads.length; i += 400) {
+        const b = writeBatch(db);
+        leads.slice(i, i + 400).forEach((l) => {
+          const u = acharCorretor(l.corretorNome);
+          if (!u) semCorretor++;
+          const id = l.crmId ? `crm_${l.crmId.replace(/[^\w-]/g, '')}` : doc(collection(db, 'leads')).id;
+          b.set(doc(db, 'leads', id), {
+            ...l, emp: l.emp || S.empId, corretorUid: u?.id || null, corretorNome: u ? u.nome || u.email : l.corretorNome,
+            notas: '', importadoEm: serverTimestamp(), criadoEm: serverTimestamp()
+          }, { merge: true });
+        });
+        await b.commit();
+      }
+      toast(`${leads.length} cliente(s) importados${semCorretor ? `; ${semCorretor} sem corretor no portal (atribua no CRM)` : ''}.`);
+      $('#crm-colar').value = '';
     } catch (err) { falha(err); }
   };
   if ($('#imp-tabela')) $('#imp-tabela').onclick = async () => {
@@ -988,8 +1110,7 @@ VIEWS.admin = async (v) => {
       nome: f.nome, ativo: f.ativo === 'true', modeloProposta: f.modeloProposta, faixasComissao: faixas,
       notaReajuste: f.notaReajuste.trim(), planos: f.planos.split(',').map(num).filter((m) => m > 0),
       degrausEntrada: f.degrausEntrada.split(';').map(num).filter((m) => m > 0).sort((a, b) => a - b),
-      reguaEntrada: f.reguaEntrada.split(';').map((p) => p.split(':').map(num)).filter(([m, p]) => m > 0 && p > 0).map(([min, pct]) => ({ min, pct })),
-      ...Object.fromEntries(['descontoAvistaPct', 'descontoParceladoPct', 'validadeCondicaoHoras', 'validadePropostaDias'].map((k) => [k, num(f[k])])),
+      ...Object.fromEntries(['descontoAvistaPct', 'descontoParceladoPct', 'parceladoEntradaMinPct', 'validadeCondicaoHoras', 'validadePropostaDias'].map((k) => [k, num(f[k])])),
       ...Object.fromEntries(['entradaMinPct', 'parcelasSemJurosMax', 'financiamentoMeses', 'taxaMensal', 'reservaHoras', 'superMetaLotes', 'superMetaDias'].map((k) => [k, num(f[k])]))
     };
     await setDoc(doc(db, 'empreendimentos', S.empId), novo, { merge: true }).catch(falha);
