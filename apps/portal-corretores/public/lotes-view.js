@@ -48,7 +48,7 @@ export function cardLote(l, cfg, uid) {
 export const rodapeReajuste = (cfg) => esc(cfg.notaReajuste || '');
 
 // Linhas coladas da planilha "TABELA GERAL" (Excel/Sheets): QUADRA, LOTE, M², VL UNIT, VL TOTAL, ENTRADA, FINANCIAMENTO,
-// 60m sem anuais, 60m com anuais, valor anual 60m, 120m sem anuais, 120m com anuais, valor anual 120m, ...
+// 60m sem anuais, 60m com anuais, valor anual 60m, 120m sem/com anuais e anual, 180m sem/com anuais e anual.
 // Cabeçalhos e linhas sem lote numérico são ignorados.
 export function lerTabelaVendas(texto) {
   return String(texto || '').split(/\r?\n/).map((linha) => linha.split(/\t|;/).map((x) => x.trim()))
@@ -57,7 +57,7 @@ export function lerTabelaVendas(texto) {
       quadra: f[0].toUpperCase(), lote: String(parseInt(f[1], 10)), area: num(f[2]), preco: Math.round(num(f[4]) * 100) / 100,
       tabela: {
         entrada: Math.round(num(f[5]) * 100) / 100,
-        planos: [[60, 7], [120, 10]].map(([meses, i]) => ({
+        planos: [[60, 7], [120, 10], [180, 13]].map(([meses, i]) => ({
           meses, sem: Math.round(num(f[i]) * 100) / 100, com: Math.round(num(f[i + 1]) * 100) / 100, anual: num(f[i + 2])
         })).filter((x) => x.sem > 0)
       }

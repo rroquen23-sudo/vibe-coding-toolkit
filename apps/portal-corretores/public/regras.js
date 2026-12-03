@@ -8,7 +8,7 @@ export const EMP_PADRAO = {
     parcelasSemJurosMax: 12,
     financiamentoMeses: 120,
     taxaMensal: 0,
-    planos: [60, 120],
+    planos: [60, 120, 180],
     degrausEntrada: [6.66, 10, 15, 20, 30],
     degrausParcelado: [50, 60, 70, 80, 90],
     parceladoEntradaMinPct: 50,
