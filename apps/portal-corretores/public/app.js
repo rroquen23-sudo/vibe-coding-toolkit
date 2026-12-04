@@ -750,7 +750,7 @@ const optSel = (lista, atual, vazio = '—') => `<option value="">${vazio}</opti
 const chipTemp = (t) => (t ? `<span class="tag temp-${esc(slug(t))}">${esc(t)}</span>` : '');
 const nomeEmp = (id) => ({ 'paraiso-prime': 'Paraíso Prime', 'aguas-do-vale': 'Águas do Vale', 'alugueis-imoveis': 'Aluguéis/Imóveis' })[id] || S.emps[id]?.nome || id || '—';
 // Corretor: usuário do portal (uid) ou nome extra cadastrado pelo Admin ("x:Nome").
-const opcoesCorretor = (corretores, ccfg) => [...corretores.map((u) => [u.id, u.nome || u.email]), ...ccfg.corretoresExtras.map((n) => [`x:${n}`, n])];
+const opcoesCorretor = (corretores, ccfg) => [...corretores.map((u) => [u.id, u.nome || u.email || 'Sem nome']), ...ccfg.corretoresExtras.map((n) => [`x:${n}`, n])];
 const valorCorretor = (l) => l.corretorUid || (l.corretorNome ? `x:${l.corretorNome}` : '');
 const camposCorretor = (v, corretores) => {
   if (!v) return { corretorUid: null, corretorNome: '' };
@@ -812,7 +812,7 @@ VIEWS.leads = async (v) => {
   const [snapLeads, snapCfg, snapUsers] = await Promise.all([
     getDocs(collection(db, 'leads')),
     getDoc(doc(db, 'config', 'crm')).catch(() => null),
-    getDocs(collection(db, 'users'))
+    getDocs(collection(db, isAdmin() ? 'users' : 'diretorio')) // equipe lê só o diretório com campos mínimos (LGPD)
   ]);
   const ccfg = configCRM(snapCfg?.exists?.() ? snapCfg.data() : {});
   const ls = snapLeads.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -972,6 +972,25 @@ VIEWS.comissoes = async (v) => {
 };
 
 // ---------- admin ----------
+// Mantém o `diretorio` (nome, telefone, papel, ativo) alinhado a `users`, gravando só as diferenças.
+async function sincronizarDiretorio(users) {
+  const atual = new Map((await getDocs(collection(db, 'diretorio'))).docs.map((d) => [d.id, d.data()]));
+  const b = writeBatch(db);
+  let n = 0;
+  users.forEach((u) => {
+    if (u.role === 'pendente') {
+      if (atual.has(u.id)) { b.delete(doc(db, 'diretorio', u.id)); n++; }
+      return;
+    }
+    const novo = { nome: u.nome || '', telefone: u.telefone || '', role: u.role, ativo: u.ativo === true };
+    const a = atual.get(u.id);
+    if (!a || Object.keys(novo).some((k) => a[k] !== novo[k])) { b.set(doc(db, 'diretorio', u.id), novo); n++; }
+  });
+  atual.forEach((_, id) => { if (!users.some((u) => u.id === id)) { b.delete(doc(db, 'diretorio', id)); n++; } });
+  if (n) await b.commit();
+}
+const sincronizarTodos = async () => sincronizarDiretorio((await getDocs(collection(db, 'users'))).docs.map((d) => ({ id: d.id, ...d.data() })));
+
 VIEWS.admin = async (v) => {
   const [us, vendas, sols, rod] = await Promise.all([
     getDocs(collection(db, 'users')),
@@ -980,6 +999,7 @@ VIEWS.admin = async (v) => {
     S.empId ? getDoc(doc(db, 'config', `rodizio_${S.empId}`)) : null
   ]);
   const users = us.docs.map((d) => ({ id: d.id, ...d.data() }));
+  sincronizarDiretorio(users).catch(() => toast('Diretório da equipe não sincronizado. Confira se as regras do Firestore foram publicadas.', true));
   const corretores = users.filter((u) => u.role !== 'pendente' && u.ativo);
   const fila = rod?.exists() ? rod.data().corretores || [] : [];
   const vs = vendas.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.emp === S.empId);
@@ -1056,10 +1076,10 @@ VIEWS.admin = async (v) => {
     await b.commit().catch(falha);
     await carregarEmps(); shell();
   };
-  on('[data-on]', (b) => updateDoc(doc(db, 'users', b.dataset.on), { role: 'corretor', ativo: true }).then(render));
+  on('[data-on]', (b) => updateDoc(doc(db, 'users', b.dataset.on), { role: 'corretor', ativo: true }).then(sincronizarTodos).then(render));
   v.querySelectorAll('[data-papel]').forEach((sel) => (sel.onchange = () => updateDoc(doc(db, 'users', sel.dataset.papel), { role: sel.value })
-    .then(() => toast(`Papel alterado para ${PAPEIS.find(([k]) => k === sel.value)[1]}`)).catch(falha)));
-  on('[data-off]', (b) => confirm('Desativar este acesso?') ? updateDoc(doc(db, 'users', b.dataset.off), { ativo: false }).then(render) : Promise.resolve());
+    .then(sincronizarTodos).then(() => toast(`Papel alterado para ${PAPEIS.find(([k]) => k === sel.value)[1]}`)).catch(falha)));
+  on('[data-off]', (b) => confirm('Desativar este acesso?') ? updateDoc(doc(db, 'users', b.dataset.off), { ativo: false }).then(sincronizarTodos).then(render) : Promise.resolve());
   on('[data-va]', async (b) => {
     const x = vs.find((y) => y.id === b.dataset.va);
     const bt = writeBatch(db);
