@@ -750,7 +750,7 @@ const optSel = (lista, atual, vazio = '—') => `<option value="">${vazio}</opti
 const chipTemp = (t) => (t ? `<span class="tag temp-${esc(slug(t))}">${esc(t)}</span>` : '');
 const nomeEmp = (id) => ({ 'paraiso-prime': 'Paraíso Prime', 'aguas-do-vale': 'Águas do Vale', 'alugueis-imoveis': 'Aluguéis/Imóveis' })[id] || S.emps[id]?.nome || id || '—';
 // Corretor: usuário do portal (uid) ou nome extra cadastrado pelo Admin ("x:Nome").
-const opcoesCorretor = (corretores, ccfg) => [...corretores.map((u) => [u.id, u.nome || u.email]), ...ccfg.corretoresExtras.map((n) => [`x:${n}`, n])];
+const opcoesCorretor = (corretores, ccfg) => [...corretores.map((u) => [u.id, u.nome || u.email || 'Sem nome']), ...ccfg.corretoresExtras.map((n) => [`x:${n}`, n])];
 const valorCorretor = (l) => l.corretorUid || (l.corretorNome ? `x:${l.corretorNome}` : '');
 const camposCorretor = (v, corretores) => {
   if (!v) return { corretorUid: null, corretorNome: '' };
@@ -812,7 +812,7 @@ VIEWS.leads = async (v) => {
   const [snapLeads, snapCfg, snapUsers] = await Promise.all([
     getDocs(collection(db, 'leads')),
     getDoc(doc(db, 'config', 'crm')).catch(() => null),
-    getDocs(collection(db, 'diretorio')) // campos mínimos; a equipe não lê `users` (LGPD)
+    getDocs(collection(db, isAdmin() ? 'users' : 'diretorio')) // equipe lê só o diretório com campos mínimos (LGPD)
   ]);
   const ccfg = configCRM(snapCfg?.exists?.() ? snapCfg.data() : {});
   const ls = snapLeads.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -999,7 +999,7 @@ VIEWS.admin = async (v) => {
     S.empId ? getDoc(doc(db, 'config', `rodizio_${S.empId}`)) : null
   ]);
   const users = us.docs.map((d) => ({ id: d.id, ...d.data() }));
-  sincronizarDiretorio(users).catch(() => {});
+  sincronizarDiretorio(users).catch(() => toast('Diretório da equipe não sincronizado. Confira se as regras do Firestore foram publicadas.', true));
   const corretores = users.filter((u) => u.role !== 'pendente' && u.ativo);
   const fila = rod?.exists() ? rod.data().corretores || [] : [];
   const vs = vendas.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.emp === S.empId);

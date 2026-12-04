@@ -81,5 +81,6 @@ Cobrem pendente, corretor, equipe e admin: corretor não lê dado alheio nem o C
 ## Privacidade (LGPD)
 
 - `users` (e-mail, telefone, CRECI): só o titular e o admin leem.
-- `diretorio`: nome, telefone de repasse, papel e status; leitura pela equipe, escrita só pelo admin. É sincronizado ao abrir a aba Admin e ao aprovar, trocar papel ou desativar alguém.
-- Depois de publicar as regras novas, o admin deve abrir a aba **Admin** uma vez para popular o `diretorio`.
+- `diretorio`: nome, telefone de contato do corretor (o mesmo cadastrado por ele; usado no botão "Enviar ao corretor" do CRM), papel e status. Sem e-mail, CRECI ou parcerias. Leitura pela equipe, escrita só pelo admin. É sincronizado ao abrir a aba Admin e ao aprovar, trocar papel ou desativar alguém.
+- **Atenção: o merge na `main` publica hosting e `firestore.rules` em produção** (workflow `deploy-portal-corretores.yml`); o preview do PR usa só hosting e o banco de produção, ainda com as regras antigas. A coleção `diretorio` só aceita gravação sob as regras novas, então ela é populada logo após o merge: o admin abre a aba **Admin** (a sincronização é automática). Alternativa sem janela: criar os documentos `diretorio/{uid}` à mão no Console (campos `nome`, `telefone`, `role`, `ativo`) antes de mergear.
+- Enquanto o `diretorio` estiver vazio, a equipe interna vê a lista de corretores vazia no CRM (sem perda de dados e sem acesso indevido). O admin não é afetado: no CRM ele lê `users` direto.
