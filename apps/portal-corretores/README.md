@@ -42,10 +42,10 @@ User-facing guide below is in Portuguese because the operators are Brazilian.
 4. **App web:** abra **Configurações do projeto** (ícone de engrenagem), desça até **Seus apps** e clique no ícone `</>`. Registre o app sem Hosting e copie o bloco `firebaseConfig`. Cole no Claude ou em `public/firebase-config.js`.
 5. **Publicar pelo navegador (sem instalar nada):**
    1. Abra shell.cloud.google.com com o mesmo Gmail.
-   2. Faça upload do zip desta pasta pelo menu ⋮ e depois **Upload**.
+   2. Baixe o código: clone este repositório no Cloud Shell (ou use **Upload** com uma pasta `portal-corretores` gerada por você a partir deste diretório; o `.zip` não é mais versionado).
    3. Rode, uma linha por vez:
       ```
-      unzip portal-corretores.zip && cd portal-corretores
+      git clone https://github.com/rroquen23-sudo/vibe-coding-toolkit && cd vibe-coding-toolkit/apps/portal-corretores
       firebase login --no-localhost
       firebase use --add
       firebase deploy
@@ -67,5 +67,19 @@ Para atualizar o site depois, rode `firebase deploy` de novo no Cloud Shell.
 ## Testes
 
 ```
-node --test regras.test.mjs
+node --test *.test.mjs
 ```
+
+Testes das regras de acesso (`firestore.rules`), com o emulador do Firestore (precisa de Java e Node):
+
+```
+cd rules-tests && npm install && npm test
+```
+
+Cobrem pendente, corretor, equipe e admin: corretor não lê dado alheio nem o CRM, equipe não lê `users` (só o `diretorio` reduzido), só o admin altera preços e aprova vendas.
+
+## Privacidade (LGPD)
+
+- `users` (e-mail, telefone, CRECI): só o titular e o admin leem.
+- `diretorio`: nome, telefone de repasse, papel e status; leitura pela equipe, escrita só pelo admin. É sincronizado ao abrir a aba Admin e ao aprovar, trocar papel ou desativar alguém.
+- Depois de publicar as regras novas, o admin deve abrir a aba **Admin** uma vez para popular o `diretorio`.

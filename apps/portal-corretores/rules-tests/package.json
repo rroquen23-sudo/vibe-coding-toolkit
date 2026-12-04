@@ -1,0 +1,13 @@
+{
+  "name": "portal-corretores-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-portal --config ../firebase.json \"node --test firestore.rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^10.12.2",
+    "firebase-tools": "^13.0.0"
+  }
+}

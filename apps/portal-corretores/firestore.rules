@@ -25,13 +25,23 @@ service cloud.firestore {
             && request.resource.data.parcerias.hasOnly(['aguas-do-vale', 'paraiso-prime', 'alugueis-imoveis']));
     }
 
+    // Dados pessoais (e-mail, telefone, CRECI): só o próprio titular e o admin leem.
+    // A equipe interna usa o `diretorio` (campos mínimos), mantido pelo admin.
     match /users/{id} {
-      allow read: if (signed() && uid() == id) || isEquipe();
+      allow read: if (signed() && uid() == id) || isAdmin();
       allow create: if signed() && uid() == id
         && request.resource.data.role == 'pendente' && request.resource.data.ativo == false
         && parceriasValidas();
       allow update: if isAdmin() || (signed() && uid() == id && soCampos(['nome', 'telefone', 'creci', 'parcerias'])
         && parceriasValidas());
+      allow delete: if isAdmin();
+    }
+
+    // Diretório reduzido para o CRM da equipe: apenas nome, telefone de repasse, papel e status.
+    match /diretorio/{id} {
+      allow read: if isEquipe();
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['nome', 'telefone', 'role', 'ativo']);
       allow delete: if isAdmin();
     }
 
