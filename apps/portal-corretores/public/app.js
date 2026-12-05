@@ -205,7 +205,7 @@ async function carregarEmps() {
 
 const TABS = [
   ['lotes', 'Disponibilidade'], ['simulador', 'Simulador'], ['reservas', 'Reservas'], ['vendas', 'Vendas'],
-  ['leads', 'CRM'], ['agenda', 'Agenda'], ['precad', 'Pré-cadastros'], ['comissoes', 'Comissões']
+  ['leads', 'Leads (CRM)'], ['agenda', 'Agenda'], ['precad', 'Pré-cadastros'], ['comissoes', 'Comissões']
 ];
 
 function shell() {
@@ -256,6 +256,7 @@ function render() {
     b.classList.toggle('ativo', b.dataset.tab === S.tab);
     b.toggleAttribute('aria-current', b.dataset.tab === S.tab);
   });
+  if (S.tab !== 'leads' && S.filtroCRM) S.filtroCRM.semDono = false; // o filtro não vaza para outras visitas ao CRM
   const v = $('#view');
   if (!v) return;
   if (!S.empId && S.tab !== 'admin') {
@@ -828,7 +829,7 @@ VIEWS.leads = async (v) => {
   const ef = (l) => statusEfetivo(l, ccfg);
   const termo = F.busca.trim().toLowerCase();
   const vis = ls.filter((l) => (F.status === 'todos' || (F.status === 'ativos' ? emAndamento(l, ccfg) : ef(l) === F.status))
-    && (!F.emp || l.emp === F.emp) && (!F.temp || l.temperatura === F.temp)
+    && (!F.emp || l.emp === F.emp) && (!F.temp || l.temperatura === F.temp) && (!F.semDono || !valorCorretor(l))
     && (!termo || `${l.nome} ${l.telefone} ${l.interesse} ${l.idTrafego} ${l.corretorNome}`.toLowerCase().includes(termo)))
     .sort((a, b) => (diasSemContato(b) ?? 999) - (diasSemContato(a) ?? 999));
   const daBase = ls.filter((l) => !F.emp || l.emp === F.emp);
@@ -836,7 +837,7 @@ VIEWS.leads = async (v) => {
   const alerta = Math.max(1, Math.round(ccfg.diasParaPerdido / 3));
   const painel = adm ? painelTrafego(daBase, undefined, ccfg) : [];
   const listaTxt = (a) => esc(a.join('\n'));
-  v.innerHTML = `<h1 class="tit-pag">CRM</h1>
+  v.innerHTML = `<h1 class="tit-pag">Leads (CRM)</h1>
   <div class="grid kpis">
     <div class="card"><div class="mut">Em andamento</div><div class="kpi">${ativos.length}</div></div>
     <div class="card"><div class="mut">Qualificados</div><div class="kpi" style="color:var(--ok)">${ativos.filter(qualificado).length}</div></div>
@@ -868,6 +869,7 @@ VIEWS.leads = async (v) => {
         .map(([k, n]) => `<option value="${k}" ${k === F.status ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <label>Temperatura<select id="crm-temp">${optSel(ccfg.temperaturas, F.temp, 'Todas')}</select></label>
       <button type="button" id="crm-novo">+ Novo cliente</button>
+      ${adm ? `<button type="button" id="crm-repassar" class="${F.semDono ? '' : 'sec'}" aria-pressed="${!!F.semDono}">Ver sem corretor${F.semDono ? ' (filtro ativo)' : ''}</button>` : ''}
     </div>
     <p class="mut">${vis.length} cliente(s). Clientes ficam em andamento por até ${ccfg.diasParaPerdido} dias sem contato; depois contam como perdidos até alguém registrar novo contato.${adm ? ' Edite status, temperatura, interesse, corretor e origem direto na linha.' : ''}</p>
     <datalist id="dl-int-tab">${ccfg.interesses.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
@@ -889,6 +891,8 @@ VIEWS.leads = async (v) => {
   $('#crm-emp').onchange = (e) => { F.emp = e.target.value; render(); };
   $('#crm-st').onchange = (e) => { F.status = e.target.value; render(); };
   $('#crm-temp').onchange = (e) => { F.temp = e.target.value; render(); };
+  // Atalho do admin ("Ver sem corretor"): filtra os leads ainda sem corretor; escolha o corretor na coluna "Corretor".
+  if ($('#crm-repassar')) $('#crm-repassar').onclick = () => { F.semDono = !F.semDono; if (F.semDono) F.status = 'ativos'; render(); };
   $('#crm-novo').onclick = () => formLead({ status: 'novo', emp: F.emp || S.empId }, corretores, ccfg);
   v.querySelectorAll('[data-lead]').forEach((tr) => (tr.onclick = (e) => {
     if (e.target.closest('.inl')) return;

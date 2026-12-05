@@ -11,7 +11,7 @@ User-facing guide below is in Portuguese because the operators are Brazilian.
   - Simulador: entrada mínima de 6,66%; entrada maior reduz as parcelas.
   - Reservas: reservar e cancelar.
   - Vendas: ficha de aprovação com CPF validado, plano, entrada parcelada e crédito de distrato.
-  - Leads: os seus leads, com status (novos e convertidos).
+  - Leads (CRM): só equipe interna e admin. O admin repassa leads pelo botão "Ver sem corretor" (filtra os leads sem corretor) e escolhe o corretor na coluna "Corretor".
   - Agenda.
   - Pré-cadastros.
   - Comissões: faixas progressivas do mês e super meta.
