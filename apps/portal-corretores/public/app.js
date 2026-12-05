@@ -256,6 +256,7 @@ function render() {
     b.classList.toggle('ativo', b.dataset.tab === S.tab);
     b.toggleAttribute('aria-current', b.dataset.tab === S.tab);
   });
+  if (S.tab !== 'leads' && S.filtroCRM) S.filtroCRM.semDono = false; // o filtro não vaza para outras visitas ao CRM
   const v = $('#view');
   if (!v) return;
   if (!S.empId && S.tab !== 'admin') {
@@ -868,7 +869,7 @@ VIEWS.leads = async (v) => {
         .map(([k, n]) => `<option value="${k}" ${k === F.status ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <label>Temperatura<select id="crm-temp">${optSel(ccfg.temperaturas, F.temp, 'Todas')}</select></label>
       <button type="button" id="crm-novo">+ Novo cliente</button>
-      ${adm ? `<button type="button" id="crm-repassar" class="${F.semDono ? '' : 'sec'}" aria-pressed="${!!F.semDono}">Repassar lead${F.semDono ? ' (mostrando sem corretor)' : ''}</button>` : ''}
+      ${adm ? `<button type="button" id="crm-repassar" class="${F.semDono ? '' : 'sec'}" aria-pressed="${!!F.semDono}">Ver sem corretor${F.semDono ? ' (filtro ativo)' : ''}</button>` : ''}
     </div>
     <p class="mut">${vis.length} cliente(s). Clientes ficam em andamento por até ${ccfg.diasParaPerdido} dias sem contato; depois contam como perdidos até alguém registrar novo contato.${adm ? ' Edite status, temperatura, interesse, corretor e origem direto na linha.' : ''}</p>
     <datalist id="dl-int-tab">${ccfg.interesses.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
@@ -890,7 +891,7 @@ VIEWS.leads = async (v) => {
   $('#crm-emp').onchange = (e) => { F.emp = e.target.value; render(); };
   $('#crm-st').onchange = (e) => { F.status = e.target.value; render(); };
   $('#crm-temp').onchange = (e) => { F.temp = e.target.value; render(); };
-  // Atalho do admin: filtra os leads ainda sem corretor; escolha o corretor na coluna "Corretor".
+  // Atalho do admin ("Ver sem corretor"): filtra os leads ainda sem corretor; escolha o corretor na coluna "Corretor".
   if ($('#crm-repassar')) $('#crm-repassar').onclick = () => { F.semDono = !F.semDono; if (F.semDono) F.status = 'ativos'; render(); };
   $('#crm-novo').onclick = () => formLead({ status: 'novo', emp: F.emp || S.empId }, corretores, ccfg);
   v.querySelectorAll('[data-lead]').forEach((tr) => (tr.onclick = (e) => {
