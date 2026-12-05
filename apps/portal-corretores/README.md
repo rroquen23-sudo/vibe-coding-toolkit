@@ -83,8 +83,8 @@ Cobrem pendente, corretor, equipe e admin: corretor não lê dado alheio nem o C
 O código já está pronto e fica **desligado** até a chave ser preenchida. Passos no Console (uma vez, cerca de 10 min):
 
 1. Abra [google.com/recaptcha/admin](https://www.google.com/recaptcha/admin) com o mesmo Gmail do Firebase, clique em **+** (criar) e escolha **reCAPTCHA v3** (Score based). Em domínios, adicione `aguasdovale-portal.web.app` e `aguasdovale-portal.firebaseapp.com`. Copie a **chave do site** (pública) e a **chave secreta**.
-2. Console Firebase > **App Check** > aba **Apps** > app web > **reCAPTCHA** > cole a **chave secreta** e salve.
-3. Envie a **chave do site** (pública, não é segredo) para o Claude colocar em `appCheckSiteKey` em `public/firebase-config.js`, ou cole você mesmo. Faça o deploy.
+2. Console Firebase, projeto **aguasdovale-portal** > **App Check** > aba **Apps** > o app web do portal > **reCAPTCHA** > cole a **chave secreta** e salve.
+3. Envie só a **chave do site** (pública) para o Claude colocar em `appCheckSiteKey` em `public/firebase-config.js`, ou cole você mesmo, e faça o deploy. **A chave secreta nunca vai para o código, para o repositório nem para o chat**: ela fica só no Console do Firebase.
 4. Em App Check > **APIs** > Cloud Firestore, acompanhe as **métricas** por alguns dias: as requisições devem aparecer como "verificadas".
 5. Só depois de tudo verificado, clique em **Aplicar** (enforce) no Firestore. Antes disso nada é bloqueado.
 
