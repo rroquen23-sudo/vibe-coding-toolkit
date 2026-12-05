@@ -7,6 +7,7 @@ import {
   getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, collection, query, where,
   getDocs, onSnapshot, writeBatch, runTransaction, serverTimestamp, Timestamp
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js';
 import { firebaseConfig } from './firebase-config.js';
 import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLote } from './regras.js';
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
@@ -19,6 +20,11 @@ const LOGOS = {
 };
 
 const app = initializeApp(firebaseConfig);
+// App Check (reCAPTCHA v3): só ativa quando `appCheckSiteKey` estiver preenchida em firebase-config.js.
+// Sem a chave o portal funciona como antes; o enforcement é ligado depois, no Console (veja o README).
+if (firebaseConfig.appCheckSiteKey) {
+  initializeAppCheck(app, { provider: new ReCaptchaV3Provider(firebaseConfig.appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+}
 const auth = getAuth(app);
 const db = getFirestore(app);
 

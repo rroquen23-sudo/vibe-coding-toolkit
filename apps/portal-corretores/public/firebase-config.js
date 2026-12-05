@@ -6,5 +6,7 @@ export const firebaseConfig = {
   projectId: 'aguasdovale-portal',
   storageBucket: 'aguasdovale-portal.firebasestorage.app',
   messagingSenderId: '955207117265',
+  // Chave PÚBLICA do site reCAPTCHA v3 (App Check). Vazia = App Check desligado no app.
+  appCheckSiteKey: '',
   appId: '1:955207117265:web:84bbc287e219ab20dc58f0'
 };

@@ -78,6 +78,18 @@ cd rules-tests && npm install && npm test
 
 Cobrem pendente, corretor, equipe e admin: corretor não lê dado alheio nem o CRM, equipe não lê `users` (só o `diretorio` reduzido), só o admin altera preços e aprova vendas.
 
+## App Check (proteção contra uso fora do portal)
+
+O código já está pronto e fica **desligado** até a chave ser preenchida. Passos no Console (uma vez, cerca de 10 min):
+
+1. Abra [google.com/recaptcha/admin](https://www.google.com/recaptcha/admin) com o mesmo Gmail do Firebase, clique em **+** (criar) e escolha **reCAPTCHA v3** (Score based). Em domínios, adicione `aguasdovale-portal.web.app` e `aguasdovale-portal.firebaseapp.com`. Copie a **chave do site** (pública) e a **chave secreta**.
+2. Console Firebase > **App Check** > aba **Apps** > app web > **reCAPTCHA** > cole a **chave secreta** e salve.
+3. Envie a **chave do site** (pública, não é segredo) para o Claude colocar em `appCheckSiteKey` em `public/firebase-config.js`, ou cole você mesmo. Faça o deploy.
+4. Em App Check > **APIs** > Cloud Firestore, acompanhe as **métricas** por alguns dias: as requisições devem aparecer como "verificadas".
+5. Só depois de tudo verificado, clique em **Aplicar** (enforce) no Firestore. Antes disso nada é bloqueado.
+
+O importador (`tools/importar-tabela.mjs`) usa conta de serviço e não passa pelo App Check.
+
 ## Privacidade (LGPD)
 
 - `users` (e-mail, telefone, CRECI): só o titular e o admin leem.
