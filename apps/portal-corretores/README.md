@@ -42,10 +42,10 @@ User-facing guide below is in Portuguese because the operators are Brazilian.
 4. **App web:** abra **Configurações do projeto** (ícone de engrenagem), desça até **Seus apps** e clique no ícone `</>`. Registre o app sem Hosting e copie o bloco `firebaseConfig`. Cole no Claude ou em `public/firebase-config.js`.
 5. **Publicar pelo navegador (sem instalar nada):**
    1. Abra shell.cloud.google.com com o mesmo Gmail.
-   2. Faça upload do zip desta pasta pelo menu ⋮ e depois **Upload**.
+   2. Baixe o código: clone este repositório no Cloud Shell (ou use **Upload** com uma pasta `portal-corretores` gerada por você a partir deste diretório; o `.zip` não é mais versionado).
    3. Rode, uma linha por vez:
       ```
-      unzip portal-corretores.zip && cd portal-corretores
+      git clone https://github.com/rroquen23-sudo/vibe-coding-toolkit && cd vibe-coding-toolkit/apps/portal-corretores
       firebase login --no-localhost
       firebase use --add
       firebase deploy
@@ -67,5 +67,20 @@ Para atualizar o site depois, rode `firebase deploy` de novo no Cloud Shell.
 ## Testes
 
 ```
-node --test regras.test.mjs
+node --test *.test.mjs
 ```
+
+Testes das regras de acesso (`firestore.rules`), com o emulador do Firestore (precisa de Java e Node):
+
+```
+cd rules-tests && npm install && npm test
+```
+
+Cobrem pendente, corretor, equipe e admin: corretor não lê dado alheio nem o CRM, equipe não lê `users` (só o `diretorio` reduzido), só o admin altera preços e aprova vendas.
+
+## Privacidade (LGPD)
+
+- `users` (e-mail, telefone, CRECI): só o titular e o admin leem.
+- `diretorio`: nome, telefone de contato do corretor (o mesmo cadastrado por ele; usado no botão "Enviar ao corretor" do CRM), papel e status. Sem e-mail, CRECI ou parcerias. Leitura pela equipe, escrita só pelo admin. É sincronizado ao abrir a aba Admin e ao aprovar, trocar papel ou desativar alguém.
+- **Atenção: o merge na `main` publica hosting e `firestore.rules` em produção** (workflow `deploy-portal-corretores.yml`); o preview do PR usa só hosting e o banco de produção, ainda com as regras antigas. A coleção `diretorio` só aceita gravação sob as regras novas, então ela é populada logo após o merge: o admin abre a aba **Admin** (a sincronização é automática). Alternativa sem janela: criar os documentos `diretorio/{uid}` à mão no Console (campos `nome`, `telefone`, `role`, `ativo`) antes de mergear.
+- Enquanto o `diretorio` estiver vazio, a equipe interna vê a lista de corretores vazia no CRM (sem perda de dados e sem acesso indevido). O admin não é afetado: no CRM ele lê `users` direto.

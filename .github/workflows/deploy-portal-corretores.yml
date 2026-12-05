@@ -42,6 +42,12 @@ jobs:
       - name: Business rule and view tests
         working-directory: ${{ env.APP_DIR }}
         run: node --test regras.test.mjs lotes-view.test.mjs simulador.test.mjs crm.test.mjs tools/tabela-cripto.test.mjs
+      - name: Firestore rules tests (emulator; Java is preinstalled on ubuntu-latest)
+        working-directory: ${{ env.APP_DIR }}/rules-tests
+        run: |
+          java -version
+          npm install --no-audit --no-fund
+          npm test
 
   preview:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
