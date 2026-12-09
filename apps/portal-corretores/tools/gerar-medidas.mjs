@@ -95,7 +95,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const saida = {
     versao: 1, empreendimento: 'paraiso-prime', fonte: 'Planta geral do loteamento (PDF), leitura lote a lote; conferida pela tabela de áreas das quadras',
     aviso: 'Medidas descritivas: prevalecem as da matrícula/memorial descritivo.',
-    lotes: lotes.map((l) => ({ ...l, revisar: chaves.has(`${l.quadra}-${l.lote}`) })),
+    lotes: lotes.map((l) => {
+      const x = revisar.find((r) => r.quadra === l.quadra && r.lote === l.lote);
+      return x ? { ...l, revisar: true, motivo: x.motivo } : { ...l, revisar: false };
+    }),
     revisar
   };
   writeFileSync(new URL('../dados/medidas-paraiso-prime.json', import.meta.url), `${JSON.stringify(saida, null, 1)}\n`);

@@ -13,7 +13,8 @@
    "latDir": 22,
    "areaPlanta": 328.87,
    "obs": "Base em duas medidas (13,83 + 15,00).",
-   "revisar": true
+   "revisar": true,
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
   },
   {
    "quadra": "A",
@@ -23,7 +24,8 @@
    "latEsq": 24.32,
    "latDir": 24.33,
    "areaPlanta": 364.8,
-   "revisar": true
+   "revisar": true,
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
   },
   {
    "quadra": "A",
@@ -33,7 +35,8 @@
    "latEsq": 24.34,
    "latDir": 24.35,
    "areaPlanta": 365.28,
-   "revisar": true
+   "revisar": true,
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
   },
   {
    "quadra": "A1",
@@ -1403,7 +1406,8 @@
    "latEsq": 27.23,
    "latDir": 27,
    "areaPlanta": 805.18,
-   "revisar": true
+   "revisar": true,
+   "motivo": "formato irregular (frente 27.48 ≠ fundo 32.54); área só confere com memorial"
   },
   {
    "quadra": "B",
@@ -1413,7 +1417,8 @@
    "latEsq": 20.35,
    "latDir": 20,
    "areaPlanta": 688.56,
-   "revisar": true
+   "revisar": true,
+   "motivo": "formato irregular (frente 32.54 ≠ fundo 36.32); área só confere com memorial"
   },
   {
    "quadra": "B",
@@ -1423,7 +1428,8 @@
    "latEsq": 20.36,
    "latDir": 20,
    "areaPlanta": 764.39,
-   "revisar": true
+   "revisar": true,
+   "motivo": "formato irregular (frente 36.32 ≠ fundo 40.1); área só confere com memorial"
   },
   {
    "quadra": "B1",
@@ -4103,7 +4109,8 @@
    "latEsq": 24.55,
    "latDir": 24.7,
    "areaPlanta": 612.63,
-   "revisar": true
+   "revisar": true,
+   "motivo": "lados dão 615.63 m², planta diz 612.63 (0.49%)"
   }
  ],
  "revisar": [

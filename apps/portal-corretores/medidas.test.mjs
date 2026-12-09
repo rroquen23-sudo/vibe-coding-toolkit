@@ -24,7 +24,8 @@ test('sem medidas (ou incompletas) mostra só a área, sem inventar', () => {
 test('dados da planta: 410 lotes, soma por quadra = tabela da planta', () => {
   const j = JSON.parse(readFileSync(new URL('./dados/medidas-paraiso-prime.json', import.meta.url), 'utf8'));
   assert.equal(j.lotes.length, 410);
-  assert.deepEqual(j.lotes, gerar().map((l) => ({ ...l, revisar: j.lotes.find((x) => x.quadra === l.quadra && x.lote === l.lote).revisar })));
+  assert.deepEqual(j.lotes.map(({ revisar, motivo, ...l }) => l), gerar());
+  assert.ok(j.lotes.filter((l) => l.revisar).every((l) => l.motivo));
   const porQ = {};
   for (const l of j.lotes) porQ[l.quadra] = Math.round(((porQ[l.quadra] || 0) + l.areaPlanta) * 100) / 100;
   for (const [q, [total]] of Object.entries(TABELA)) if (q !== 'A') assert.ok(Math.abs(porQ[q] - total) < 0.05, `quadra ${q}`);
