@@ -1,0 +1,4146 @@
+{
+ "versao": 1,
+ "empreendimento": "paraiso-prime",
+ "fonte": "Planta geral do loteamento (PDF), leitura lote a lote; conferida pela tabela de áreas das quadras",
+ "aviso": "Medidas descritivas: prevalecem as da matrícula/memorial descritivo.",
+ "lotes": [
+  {
+   "quadra": "A",
+   "lote": 1,
+   "frente": 13.83,
+   "fundo": 15,
+   "latEsq": 21.86,
+   "latDir": 22,
+   "areaPlanta": 328.87,
+   "obs": "Base em duas medidas (13,83 + 15,00).",
+   "revisar": true
+  },
+  {
+   "quadra": "A",
+   "lote": 2,
+   "frente": 15,
+   "fundo": 15,
+   "latEsq": 24.32,
+   "latDir": 24.33,
+   "areaPlanta": 364.8,
+   "revisar": true
+  },
+  {
+   "quadra": "A",
+   "lote": 3,
+   "frente": 15,
+   "fundo": 15,
+   "latEsq": 24.34,
+   "latDir": 24.35,
+   "areaPlanta": 365.28,
+   "revisar": true
+  },
+  {
+   "quadra": "A1",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 19.7,
+   "latDir": 19.75,
+   "areaPlanta": 493.11,
+   "revisar": false
+  },
+  {
+   "quadra": "A1",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A1",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A1",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A1",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A1",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A1",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A1",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 19.75,
+   "latDir": 19.8,
+   "areaPlanta": 494.37,
+   "revisar": false
+  },
+  {
+   "quadra": "A2",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 19.65,
+   "latDir": 19.65,
+   "areaPlanta": 491.25,
+   "revisar": false
+  },
+  {
+   "quadra": "A2",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A2",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A2",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A2",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A2",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A2",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A2",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 19.65,
+   "latDir": 19.65,
+   "areaPlanta": 491.25,
+   "revisar": false
+  },
+  {
+   "quadra": "A3",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 19.65,
+   "latDir": 19.64,
+   "areaPlanta": 491.09,
+   "revisar": false
+  },
+  {
+   "quadra": "A3",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A3",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A3",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A3",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A3",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A3",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "A3",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 19.64,
+   "latDir": 19.64,
+   "areaPlanta": 491.05,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.49,
+   "latDir": 13.47,
+   "areaPlanta": 336.91,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A4",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.47,
+   "latDir": 13.45,
+   "areaPlanta": 336.35,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.45,
+   "latDir": 13.47,
+   "areaPlanta": 336.58,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A5",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.47,
+   "latDir": 13.49,
+   "areaPlanta": 336.97,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.55,
+   "latDir": 13.69,
+   "areaPlanta": 340.49,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A6",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.69,
+   "latDir": 13.82,
+   "areaPlanta": 343.76,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.85,
+   "latDir": 13.87,
+   "areaPlanta": 346.48,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A7",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.87,
+   "latDir": 13.89,
+   "areaPlanta": 347.01,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.9,
+   "latDir": 14.03,
+   "areaPlanta": 349.17,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A8",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 14.03,
+   "latDir": 14.28,
+   "areaPlanta": 353.91,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 14.33,
+   "latDir": 14.48,
+   "areaPlanta": 360.21,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A9",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 14.48,
+   "latDir": 14.63,
+   "areaPlanta": 363.91,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 14.61,
+   "latDir": 14.74,
+   "areaPlanta": 366.93,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A10",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 14.74,
+   "latDir": 14.87,
+   "areaPlanta": 370.13,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 14.87,
+   "latDir": 14.88,
+   "areaPlanta": 371.8,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "A11",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 14.88,
+   "latDir": 14.89,
+   "areaPlanta": 372.13,
+   "revisar": false
+  },
+  {
+   "quadra": "B",
+   "lote": 1,
+   "frente": 27.48,
+   "fundo": 32.54,
+   "latEsq": 27.23,
+   "latDir": 27,
+   "areaPlanta": 805.18,
+   "revisar": true
+  },
+  {
+   "quadra": "B",
+   "lote": 2,
+   "frente": 32.54,
+   "fundo": 36.32,
+   "latEsq": 20.35,
+   "latDir": 20,
+   "areaPlanta": 688.56,
+   "revisar": true
+  },
+  {
+   "quadra": "B",
+   "lote": 3,
+   "frente": 36.32,
+   "fundo": 40.1,
+   "latEsq": 20.36,
+   "latDir": 20,
+   "areaPlanta": 764.39,
+   "revisar": true
+  },
+  {
+   "quadra": "B1",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 16.84,
+   "latDir": 17.06,
+   "areaPlanta": 423.81,
+   "revisar": false
+  },
+  {
+   "quadra": "B1",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B1",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B1",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B1",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B1",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B1",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B1",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 17.06,
+   "latDir": 17.29,
+   "areaPlanta": 429.42,
+   "revisar": false
+  },
+  {
+   "quadra": "B2",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 17.39,
+   "latDir": 17.62,
+   "areaPlanta": 437.6,
+   "revisar": false
+  },
+  {
+   "quadra": "B2",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B2",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B2",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B2",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B2",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B2",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B2",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 17.62,
+   "latDir": 17.85,
+   "areaPlanta": 443.36,
+   "revisar": false
+  },
+  {
+   "quadra": "B3",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 17.94,
+   "latDir": 18.17,
+   "areaPlanta": 451.43,
+   "revisar": false
+  },
+  {
+   "quadra": "B3",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B3",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B3",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B3",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B3",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B3",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "B3",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18.17,
+   "latDir": 18.4,
+   "areaPlanta": 457.19,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 12.47,
+   "latDir": 12.68,
+   "areaPlanta": 314.32,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B4",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 12.68,
+   "latDir": 12.88,
+   "areaPlanta": 319.46,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 12.98,
+   "latDir": 13.2,
+   "areaPlanta": 327.19,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B5",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.2,
+   "latDir": 13.42,
+   "areaPlanta": 332.74,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.42,
+   "latDir": 13.64,
+   "areaPlanta": 338.19,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B6",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 13.64,
+   "latDir": 13.86,
+   "areaPlanta": 343.74,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 14.15,
+   "latDir": 14.42,
+   "areaPlanta": 357.15,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B7",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 14.42,
+   "latDir": 14.69,
+   "areaPlanta": 363.92,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 14.8,
+   "latDir": 15.07,
+   "areaPlanta": 373.38,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B8",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 15.07,
+   "latDir": 15.34,
+   "areaPlanta": 380.14,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 15.4,
+   "latDir": 15.72,
+   "areaPlanta": 388.29,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B9",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 15.72,
+   "latDir": 15.94,
+   "areaPlanta": 395.06,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 15.99,
+   "latDir": 16.11,
+   "areaPlanta": 401.22,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B10",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 16.11,
+   "latDir": 16.24,
+   "areaPlanta": 404.33,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 16.26,
+   "latDir": 16.39,
+   "areaPlanta": 408.08,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 9,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 10,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 11,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 12,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 13,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 10,
+   "latDir": 10,
+   "areaPlanta": 250,
+   "revisar": false
+  },
+  {
+   "quadra": "B11",
+   "lote": 14,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 16.39,
+   "latDir": 16.51,
+   "areaPlanta": 411.2,
+   "revisar": false
+  },
+  {
+   "quadra": "C1",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 21.63,
+   "latDir": 21.59,
+   "areaPlanta": 540.21,
+   "revisar": false
+  },
+  {
+   "quadra": "C1",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C1",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C1",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C1",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C1",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C1",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C1",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 21.59,
+   "latDir": 21.55,
+   "areaPlanta": 539.23,
+   "revisar": false
+  },
+  {
+   "quadra": "C2",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 21.55,
+   "latDir": 21.65,
+   "areaPlanta": 539.92,
+   "revisar": false
+  },
+  {
+   "quadra": "C2",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C2",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C2",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C2",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C2",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C2",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C2",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 21.65,
+   "latDir": 21.95,
+   "areaPlanta": 544.98,
+   "revisar": false
+  },
+  {
+   "quadra": "C3",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 22.1,
+   "latDir": 22.1,
+   "areaPlanta": 552.53,
+   "revisar": false
+  },
+  {
+   "quadra": "C3",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C3",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C3",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C3",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C3",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C3",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C3",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 22.1,
+   "latDir": 21.88,
+   "areaPlanta": 549.87,
+   "revisar": false
+  },
+  {
+   "quadra": "C4",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 21.8,
+   "latDir": 21.8,
+   "areaPlanta": 544.98,
+   "revisar": false
+  },
+  {
+   "quadra": "C4",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C4",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C4",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C4",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C4",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C4",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C4",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 21.8,
+   "latDir": 21.93,
+   "areaPlanta": 546.6,
+   "revisar": false
+  },
+  {
+   "quadra": "C5",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 21.84,
+   "latDir": 21.84,
+   "areaPlanta": 546.32,
+   "revisar": false
+  },
+  {
+   "quadra": "C5",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C5",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C5",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C5",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C5",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C5",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C5",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 21.84,
+   "latDir": 22.2,
+   "areaPlanta": 550.65,
+   "revisar": false
+  },
+  {
+   "quadra": "C6",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 22.2,
+   "latDir": 22.2,
+   "areaPlanta": 554.98,
+   "revisar": false
+  },
+  {
+   "quadra": "C6",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C6",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C6",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C6",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C6",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C6",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C6",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 22.2,
+   "latDir": 22.3,
+   "areaPlanta": 556.23,
+   "revisar": false
+  },
+  {
+   "quadra": "C7",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 22.32,
+   "latDir": 22.4,
+   "areaPlanta": 558.89,
+   "revisar": false
+  },
+  {
+   "quadra": "C7",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C7",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C7",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C7",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C7",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C7",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C7",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 22.4,
+   "latDir": 22.4,
+   "areaPlanta": 559.96,
+   "revisar": false
+  },
+  {
+   "quadra": "C8",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 22.41,
+   "latDir": 22.49,
+   "areaPlanta": 561.16,
+   "revisar": false
+  },
+  {
+   "quadra": "C8",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C8",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C8",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C8",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C8",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C8",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "C8",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 22.49,
+   "latDir": 22.54,
+   "areaPlanta": 562.82,
+   "revisar": false
+  },
+  {
+   "quadra": "C9",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 19.15,
+   "latDir": 19.15,
+   "areaPlanta": 478.75,
+   "revisar": false
+  },
+  {
+   "quadra": "C9",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 19.15,
+   "latDir": 19.15,
+   "areaPlanta": 478.75,
+   "revisar": false
+  },
+  {
+   "quadra": "C9",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 19.15,
+   "latDir": 19.15,
+   "areaPlanta": 478.75,
+   "revisar": false
+  },
+  {
+   "quadra": "C9",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 19.15,
+   "latDir": 19.15,
+   "areaPlanta": 478.75,
+   "revisar": false
+  },
+  {
+   "quadra": "D1",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.2,
+   "latDir": 23.3,
+   "areaPlanta": 593.72,
+   "revisar": false
+  },
+  {
+   "quadra": "D1",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D1",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D1",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D1",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D1",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D1",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D1",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 23.3,
+   "latDir": 23.5,
+   "areaPlanta": 585.01,
+   "revisar": false
+  },
+  {
+   "quadra": "D2",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 23.7,
+   "latDir": 23.92,
+   "areaPlanta": 595.22,
+   "revisar": false
+  },
+  {
+   "quadra": "D2",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D2",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D2",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D2",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D2",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D2",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D2",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 23.92,
+   "latDir": 24,
+   "areaPlanta": 598.99,
+   "revisar": false
+  },
+  {
+   "quadra": "D3",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24,
+   "latDir": 24.1,
+   "areaPlanta": 601.26,
+   "revisar": false
+  },
+  {
+   "quadra": "D3",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D3",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D3",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D3",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D3",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D3",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D3",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.1,
+   "latDir": 24.05,
+   "areaPlanta": 601.87,
+   "revisar": false
+  },
+  {
+   "quadra": "D4",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.25,
+   "latDir": 24.35,
+   "areaPlanta": 607.46,
+   "revisar": false
+  },
+  {
+   "quadra": "D4",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D4",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D4",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D4",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D4",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D4",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D4",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.35,
+   "latDir": 24.5,
+   "areaPlanta": 610.62,
+   "revisar": false
+  },
+  {
+   "quadra": "D5",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.15,
+   "latDir": 24.5,
+   "areaPlanta": 608.12,
+   "revisar": false
+  },
+  {
+   "quadra": "D5",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D5",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D5",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D5",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D5",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D5",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D5",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.5,
+   "latDir": 24.65,
+   "areaPlanta": 614.42,
+   "revisar": false
+  },
+  {
+   "quadra": "D6",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.55,
+   "latDir": 24.58,
+   "areaPlanta": 614.13,
+   "revisar": false
+  },
+  {
+   "quadra": "D6",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D6",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D6",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D6",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D6",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D6",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D6",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.58,
+   "latDir": 24.43,
+   "areaPlanta": 612.63,
+   "revisar": false
+  },
+  {
+   "quadra": "D7",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.5,
+   "latDir": 24.5,
+   "areaPlanta": 612.5,
+   "revisar": false
+  },
+  {
+   "quadra": "D7",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D7",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D7",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D7",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D7",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D7",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D7",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.5,
+   "latDir": 24.6,
+   "areaPlanta": 613.75,
+   "revisar": false
+  },
+  {
+   "quadra": "D8",
+   "lote": 1,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.55,
+   "latDir": 24.55,
+   "areaPlanta": 614.13,
+   "revisar": false
+  },
+  {
+   "quadra": "D8",
+   "lote": 2,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D8",
+   "lote": 3,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D8",
+   "lote": 4,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D8",
+   "lote": 5,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D8",
+   "lote": 6,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D8",
+   "lote": 7,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 18,
+   "latDir": 18,
+   "areaPlanta": 450,
+   "revisar": false
+  },
+  {
+   "quadra": "D8",
+   "lote": 8,
+   "frente": 25,
+   "fundo": 25,
+   "latEsq": 24.55,
+   "latDir": 24.7,
+   "areaPlanta": 612.63,
+   "revisar": true
+  }
+ ],
+ "revisar": [
+  {
+   "quadra": "A",
+   "lote": 1,
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
+  },
+  {
+   "quadra": "A",
+   "lote": 2,
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
+  },
+  {
+   "quadra": "A",
+   "lote": 3,
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
+  },
+  {
+   "quadra": "B",
+   "lote": 1,
+   "motivo": "formato irregular (frente 27.48 ≠ fundo 32.54); área só confere com memorial"
+  },
+  {
+   "quadra": "B",
+   "lote": 2,
+   "motivo": "formato irregular (frente 32.54 ≠ fundo 36.32); área só confere com memorial"
+  },
+  {
+   "quadra": "B",
+   "lote": 3,
+   "motivo": "formato irregular (frente 36.32 ≠ fundo 40.1); área só confere com memorial"
+  },
+  {
+   "quadra": "D8",
+   "lote": 8,
+   "motivo": "lados dão 615.63 m², planta diz 612.63 (0.49%)"
+  }
+ ]
+}

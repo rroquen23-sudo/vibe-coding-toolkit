@@ -96,3 +96,10 @@ O importador (`tools/importar-tabela.mjs`) usa conta de serviço e não passa pe
 - `diretorio`: nome, telefone de contato do corretor (o mesmo cadastrado por ele; usado no botão "Enviar ao corretor" do CRM), papel e status. Sem e-mail, CRECI ou parcerias. Leitura pela equipe, escrita só pelo admin. É sincronizado ao abrir a aba Admin e ao aprovar, trocar papel ou desativar alguém.
 - **Atenção: o merge na `main` publica hosting e `firestore.rules` em produção** (workflow `deploy-portal-corretores.yml`); o preview do PR usa só hosting e o banco de produção, ainda com as regras antigas. A coleção `diretorio` só aceita gravação sob as regras novas, então ela é populada logo após o merge: o admin abre a aba **Admin** (a sincronização é automática). Alternativa sem janela: criar os documentos `diretorio/{uid}` à mão no Console (campos `nome`, `telefone`, `role`, `ativo`) antes de mergear.
 - Enquanto o `diretorio` estiver vazio, a equipe interna vê a lista de corretores vazia no CRM (sem perda de dados e sem acesso indevido). O admin não é afetado: no CRM ele lê `users` direto.
+
+## Metragem descritiva dos lotes
+
+- Exibida como `450 m² (25x18m)` na tabela, cartão, modal do lote, simulação, texto e imagem da proposta. Sem medidas cadastradas, mostra só a área (nunca inventa). Nota jurídica na proposta/modal: "Medidas conforme planta geral aprovada; prevalecem as da matrícula/memorial descritivo."
+- Fonte: `dados/medidas-paraiso-prime.json`, gerado por `node tools/gerar-medidas.mjs` a partir da leitura da planta geral (410 lotes). A soma das áreas de cada quadra é conferida com a tabela da planta, e cada lote por lados × área (tolerância 0,3%). Lotes que não fecham ficam com `revisar: true` e **não são gravados**.
+- Gravação: `tools/aplicar-medidas.mjs` (simulação na PR, real no merge para `main` quando o JSON muda). Só escreve `frente/fundo/latEsq/latDir`, só em lotes validados cuja área cadastrada confere com a planta (1%); não toca preço, status nem reserva.
+- Ajuste manual: admin edita as 4 medidas em "Editar lote" (vazio = sem medida).
