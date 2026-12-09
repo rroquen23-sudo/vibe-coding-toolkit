@@ -4,8 +4,8 @@ import {
   createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, collection, query, where,
-  getDocs, onSnapshot, writeBatch, runTransaction, serverTimestamp, Timestamp
+  getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, collection, query, where,
+  getDocs, onSnapshot, writeBatch, runTransaction, serverTimestamp, Timestamp, orderBy, limit
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js';
 import { firebaseConfig } from './firebase-config.js';
@@ -13,7 +13,7 @@ import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLo
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
 import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
 import { planosDoLote, descontoLiberado, calcularSimulacao, degrausDoPlano, entradaMinima } from './simulador.js';
-import { ORIGENS, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego, configCRM, statusEfetivo, emAndamento, perdidoPorPrazo, rotuloStatus, slug } from './crm.js';
+import { ORIGENS, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego, configCRM, statusEfetivo, emAndamento, perdidoPorPrazo, rotuloStatus, slug, lerFunil, etapasEmUso } from './crm.js';
 const LOGOS = {
   'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
   'aguas-do-vale': ['img/logo-aguas-do-vale.jpg', 'Condomínio Águas do Vale', 560, 276]
@@ -58,6 +58,40 @@ function abrirModal(html, aoMontar) {
   aoMontar?.(d);
 }
 const fecharModal = () => $('#modal').close();
+const norm = (t) => String(t ?? '').trim().toLowerCase();
+// Confirmação padrão de ações destrutivas (substitui confirm/prompt nativos). Devolve os campos preenchidos, ou null se cancelou.
+// motivo: 'obrigatorio' | 'opcional' | null. digitar: texto que a pessoa precisa digitar. protocolo: pede o nº do pedido do titular.
+function confirmar({ titulo, texto = '', botao = 'Confirmar', motivo = null, digitar = null, protocolo = false, perigo = true }) {
+  return new Promise((resolve) => {
+    const d = $('#modal');
+    if (d.open) d.close();
+    let resultado = null;
+    abrirModal(`<h2>${esc(titulo)}</h2>${texto ? `<p>${esc(texto)}</p>` : ''}
+      <form id="fconf">
+      ${motivo ? `<label>Motivo${motivo === 'obrigatorio' ? '' : ' (opcional)'}<input name="motivo" ${motivo === 'obrigatorio' ? 'required' : ''} autocomplete="off"></label>` : ''}
+      ${protocolo ? '<label>Protocolo do pedido do titular<input name="protocolo" required autocomplete="off"></label>' : ''}
+      ${digitar ? `<label>Para confirmar, digite: <b>${esc(digitar)}</b><input name="digitado" required autocomplete="off"></label>` : ''}
+      <p id="conf-erro" role="alert" style="color:var(--erro);margin:6px 0"></p>
+      <div class="linha"><button class="${perigo ? 'perigo' : ''}">${esc(botao)}</button></div></form>`, (dlg) => {
+      const aoFechar = () => { if (dlg.open) return; dlg.removeEventListener('close', aoFechar); resolve(resultado); };
+      dlg.addEventListener('close', aoFechar);
+      $('#fconf', dlg).onsubmit = (e) => {
+        e.preventDefault();
+        const f = dados(e.target);
+        if (digitar && norm(f.digitado) !== norm(digitar)) { $('#conf-erro', dlg).textContent = 'O texto digitado não confere.'; return; }
+        resultado = f;
+        dlg.close();
+      };
+    });
+  });
+}
+// Registro de auditoria (só inserção; leitura só admin). Nunca coloque dado pessoal do cliente em `antes`.
+function auditar(b, { acao, colecao, docId, antes = {}, motivo = '', protocolo = '' }) {
+  b.set(doc(collection(db, 'auditoria')), {
+    acao, colecao, docId, uid: S.user.uid, nome: S.perfil?.nome || '', em: serverTimestamp(), antes, motivo: motivo || '',
+    ...(protocolo ? { protocolo } : {})
+  });
+}
 async function copiar(txt) {
   try { await navigator.clipboard.writeText(txt); toast('Copiado!'); } catch { toast('Não foi possível copiar', true); }
 }
@@ -256,7 +290,7 @@ function render() {
     b.classList.toggle('ativo', b.dataset.tab === S.tab);
     b.toggleAttribute('aria-current', b.dataset.tab === S.tab);
   });
-  if (S.tab !== 'leads' && S.filtroCRM) S.filtroCRM.semDono = false; // o filtro não vaza para outras visitas ao CRM
+  if (S.tab !== 'leads' && S.filtroCRM) { S.filtroCRM.semDono = false; S.filtroCRM.arquivados = false; } // o filtro não vaza para outras visitas ao CRM
   const v = $('#view');
   if (!v) return;
   if (!S.empId && S.tab !== 'admin') {
@@ -411,9 +445,10 @@ function formReserva(l) {
   });
 }
 
-async function cancelarReserva(r) {
+async function cancelarReserva(r, motivo = '') {
   const b = writeBatch(db);
   b.update(doc(db, 'reservas', r.id), { status: 'cancelada', canceladoEm: serverTimestamp() });
+  auditar(b, { acao: 'cancelamento', colecao: 'reservas', docId: r.id, antes: { quadra: r.quadra, lote: r.lote, status: r.status }, motivo });
   const lote = await getDoc(doc(db, 'lotes', r.loteId));
   if (lote.exists() && lote.data().status === 'reservado' && (lote.data().reservaPor === r.corretorUid)) {
     b.update(doc(db, 'lotes', r.loteId), { status: 'disponivel', reservaPor: null, reservaNome: null, reservaAte: null });
@@ -422,14 +457,20 @@ async function cancelarReserva(r) {
 }
 
 async function cancelarReservaDoLote(l) {
-  if (!confirm('Cancelar esta reserva e liberar o lote?')) return;
+  const m = await confirmar({ titulo: `Cancelar a reserva de Q${l.quadra} L${l.lote}?`, texto: 'A reserva é cancelada e o lote volta para Disponível.', botao: 'Cancelar reserva', motivo: isAdmin() ? 'obrigatorio' : 'opcional' });
+  if (!m) return;
   try {
     const snap = await getDocs(isAdmin()
       ? query(collection(db, 'reservas'), where('loteId', '==', l.id))
       : query(collection(db, 'reservas'), where('corretorUid', '==', S.user.uid)));
     const r = snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((x) => x.loteId === l.id && x.status === 'ativa');
-    if (r) await cancelarReserva(r);
-    else await updateDoc(doc(db, 'lotes', l.id), { status: 'disponivel', reservaPor: null, reservaNome: null, reservaAte: null });
+    if (r) await cancelarReserva(r, m.motivo);
+    else {
+      const b = writeBatch(db);
+      b.update(doc(db, 'lotes', l.id), { status: 'disponivel', reservaPor: null, reservaNome: null, reservaAte: null });
+      auditar(b, { acao: 'cancelamento', colecao: 'lotes', docId: l.id, antes: { quadra: l.quadra, lote: l.lote, status: l.status }, motivo: m.motivo });
+      await b.commit();
+    }
     toast('Reserva cancelada');
     fecharModal();
   } catch (e) { falha(e); }
@@ -449,12 +490,17 @@ VIEWS.reservas = async (v) => {
     }).join('') || '<tr><td colspan="6">Nenhuma reserva.</td></tr>'}</table></div>
     ${isAdmin() ? '<p><button class="sec" id="venc">Liberar todas as reservas vencidas</button></p>' : ''}</div>`;
   v.querySelectorAll('[data-c]').forEach((b) => (b.onclick = async () => {
-    if (!confirm('Cancelar reserva?')) return;
-    await cancelarReserva(rs.find((r) => r.id === b.dataset.c)).then(() => { toast('Cancelada'); render(); }).catch(falha);
+    const r = rs.find((x) => x.id === b.dataset.c);
+    const m = await confirmar({ titulo: `Cancelar a reserva de Q${r.quadra} L${r.lote}?`, texto: 'A reserva é cancelada e o lote volta para Disponível.', botao: 'Cancelar reserva', motivo: isAdmin() ? 'obrigatorio' : 'opcional' });
+    if (!m) return;
+    await cancelarReserva(r, m.motivo).then(() => { toast('Cancelada'); render(); }).catch(falha);
   }));
   if ($('#venc')) $('#venc').onclick = async () => {
     const venc = rs.filter((r) => r.status === 'ativa' && dt(r.reservaAte) < agora);
-    try { for (const r of venc) await cancelarReserva(r); toast(`${venc.length} reserva(s) liberada(s)`); render(); } catch (e) { falha(e); }
+    if (!venc.length) return toast('Nenhuma reserva vencida.');
+    const m = await confirmar({ titulo: `Liberar ${venc.length} reserva(s) vencida(s)?`, botao: 'Liberar reservas', perigo: false });
+    if (!m) return;
+    try { for (const r of venc) await cancelarReserva(r, 'Reserva vencida (liberação em lote)'); toast(`${venc.length} reserva(s) liberada(s)`); render(); } catch (e) { falha(e); }
   };
 };
 
@@ -739,21 +785,37 @@ VIEWS.vendas = async (v) => {
     ${meus.length ? `<div class="linha"><select id="lv" style="width:auto">${meus.map((l) => `<option value="${l.id}">Q${esc(l.quadra)} L${esc(l.lote)} — ${esc(l.reservaNome)}</option>`).join('')}</select>
     <button id="nv">Preencher ficha</button></div>` : '<p class="mut">Reserve um lote primeiro (aba Disponibilidade).</p>'}</div>
   <div class="card"><h2>Fichas enviadas</h2><div class="tab-wrap"><table>
-    <tr><th>Data</th><th>Lote</th><th>Cliente</th>${isAdmin() ? '<th>Corretor</th>' : ''}<th>Valor</th><th>Plano</th><th>Status</th></tr>
+    <tr><th>Data</th><th>Lote</th><th>Cliente</th>${isAdmin() ? '<th>Corretor</th>' : ''}<th>Valor</th><th>Plano</th><th>Status</th>${isAdmin() ? '<th></th>' : ''}</tr>
     ${vs.map((x) => `<tr><td>${esc(x.dataVenda)}</td><td>Q${esc(x.quadra)} L${esc(x.lote)}</td><td>${esc(x.clienteNome)}</td>
       ${isAdmin() ? `<td>${esc(x.corretorNome)}</td>` : ''}<td>${fmtBRL(x.valorVendido)}</td><td>${rotulo(x.plano)}</td>
-      <td>${rotulo(x.status)}${x.resposta ? `<div class="mut">${esc(x.resposta)}</div>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">Nenhuma ficha.</td></tr>'}
+      <td>${rotulo(x.status)}${x.resposta ? `<div class="mut">${esc(x.resposta)}</div>` : ''}${x.estornoMotivo ? `<div class="mut">Estorno: ${esc(x.estornoMotivo)}</div>` : ''}</td>
+      ${isAdmin() ? `<td>${x.status === 'aprovada' ? `<button class="perigo" data-est="${x.id}">Estornar</button>` : ''}</td>` : ''}</tr>`).join('') || '<tr><td colspan="8">Nenhuma ficha.</td></tr>'}
   </table></div></div>`;
   if ($('#nv')) $('#nv').onclick = () => formVenda(S.lotes.find((l) => l.id === $('#lv').value));
+  v.querySelectorAll('[data-est]').forEach((b) => (b.onclick = async () => {
+    const x = vs.find((y) => y.id === b.dataset.est);
+    const m = await confirmar({ titulo: `Estornar a venda de Q${x.quadra} L${x.lote}?`, texto: 'A ficha fica como estornada e o lote volta para Disponível (se ainda estiver como vendido).', botao: 'Estornar venda', motivo: 'obrigatorio' });
+    if (!m) return;
+    try {
+      const bt = writeBatch(db);
+      bt.update(doc(db, 'vendas', x.id), { status: 'estornada', estornoMotivo: m.motivo, estornadoPor: S.user.uid, estornadoEm: serverTimestamp() });
+      const lt = await getDoc(doc(db, 'lotes', x.loteId));
+      if (lt.exists() && lt.data().status === 'vendido') bt.update(doc(db, 'lotes', x.loteId), { status: 'disponivel', reservaPor: null, reservaNome: null, reservaAte: null });
+      auditar(bt, { acao: 'estorno', colecao: 'vendas', docId: x.id, antes: { quadra: x.quadra, lote: x.lote, status: x.status }, motivo: m.motivo });
+      await bt.commit();
+      toast('Venda estornada'); render();
+    } catch (e) { falha(e); }
+  }));
 };
 
 // ---------- leads ----------
 // CRM: substitui a planilha. Exclusivo da equipe interna; mostra todos os empreendimentos.
 // Listas (status, temperatura, origem, interesse, corretores extras) e o prazo para "perdido" são personalizáveis pelo Admin.
-const optSel = (lista, atual, vazio = '—') => `<option value="">${vazio}</option>${lista.map((x) => {
-  const [v, n] = Array.isArray(x) ? x : [x, x];
-  return `<option value="${esc(v)}" ${v === atual ? 'selected' : ''}>${esc(n)}</option>`;
-}).join('')}`;
+const optSel = (lista, atual, vazio = '—', rotuloFora = atual) => {
+  const itens = lista.map((x) => (Array.isArray(x) ? x : [x, x]));
+  const fora = atual && !itens.some(([v]) => v === atual); // valor antigo (removido da lista) continua visível e não se perde ao salvar
+  return `<option value="">${vazio}</option>${fora ? `<option value="${esc(atual)}" selected>${esc(rotuloFora)} (fora da lista)</option>` : ''}${itens.map(([v, n]) => `<option value="${esc(v)}" ${v === atual ? 'selected' : ''}>${esc(n)}</option>`).join('')}`;
+};
 const chipTemp = (t) => (t ? `<span class="tag temp-${esc(slug(t))}">${esc(t)}</span>` : '');
 const nomeEmp = (id) => ({ 'paraiso-prime': 'Paraíso Prime', 'aguas-do-vale': 'Águas do Vale', 'alugueis-imoveis': 'Aluguéis/Imóveis' })[id] || S.emps[id]?.nome || id || '—';
 // Corretor: usuário do portal (uid) ou nome extra cadastrado pelo Admin ("x:Nome").
@@ -766,11 +828,52 @@ const camposCorretor = (v, corretores) => {
   return { corretorUid: v, corretorNome: u ? u.nome || u.email : '' };
 };
 
+// Excluir no dia a dia = arquivar (reversível, com motivo e registro). Exclusão definitiva só admin, por pedido do titular (LGPD).
+async function arquivarLead(l) {
+  const r = await confirmar({ titulo: `Arquivar ${l.nome}?`, texto: 'O cliente sai das listas e dos indicadores. Dá para restaurar em "Ver arquivados".', botao: 'Arquivar', motivo: 'obrigatorio' });
+  if (!r) return;
+  const b = writeBatch(db);
+  b.update(doc(db, 'leads', l.id), { arquivado: true, arquivadoPor: S.user.uid, arquivadoEm: serverTimestamp(), arquivadoMotivo: r.motivo, atualizadoEm: serverTimestamp() });
+  auditar(b, { acao: 'arquivar', colecao: 'leads', docId: l.id, antes: { status: l.status || 'novo', emp: l.emp || '' }, motivo: r.motivo });
+  await b.commit().then(() => { toast('Cliente arquivado'); render(); }).catch(falha);
+}
+async function restaurarLead(l) {
+  const r = await confirmar({ titulo: `Restaurar ${l.nome}?`, texto: 'O cliente volta para as listas e indicadores.', botao: 'Restaurar', motivo: 'opcional', perigo: false });
+  if (!r) return;
+  const b = writeBatch(db);
+  b.update(doc(db, 'leads', l.id), { arquivado: false, arquivadoPor: null, arquivadoEm: null, arquivadoMotivo: null, atualizadoEm: serverTimestamp() });
+  auditar(b, { acao: 'restaurar', colecao: 'leads', docId: l.id, antes: { status: l.status || 'novo', emp: l.emp || '' }, motivo: r.motivo });
+  await b.commit().then(() => { toast('Cliente restaurado'); render(); }).catch(falha);
+}
+async function excluirLeadDefinitivo(l) {
+  if (!isAdmin()) return;
+  const vendido = l.status === 'convertido';
+  // Venda concluída tem guarda legal (dados fiscais e contratuais): em vez de apagar, anonimiza contato e marketing.
+  const r = await confirmar({
+    titulo: vendido ? 'Anonimizar cliente com venda concluída' : 'Excluir definitivamente',
+    texto: vendido
+      ? 'Venda concluída não se apaga (guarda legal). O nome, telefone, anotações e origem serão anonimizados; o registro da venda fica. Não dá para desfazer.'
+      : 'Pedido do titular (LGPD). O cliente é apagado e não dá para desfazer. O registro guarda só o id, a data, quem fez e o protocolo, sem dados pessoais.',
+    digitar: l.nome || 'EXCLUIR', protocolo: true, botao: vendido ? 'Anonimizar' : 'Excluir definitivamente'
+  });
+  if (!r) return;
+  const b = writeBatch(db);
+  if (vendido) {
+    b.update(doc(db, 'leads', l.id), { nome: 'Cliente anonimizado', telefone: '', notas: '', motivo: '', obs: '', pagamento: '', interesse: '', origem: '', idTrafego: '', anonimizado: true, atualizadoEm: serverTimestamp() });
+    auditar(b, { acao: 'anonimizacao', colecao: 'leads', docId: l.id, protocolo: r.protocolo });
+  } else {
+    b.delete(doc(db, 'leads', l.id));
+    auditar(b, { acao: 'exclusao_definitiva', colecao: 'leads', docId: l.id, protocolo: r.protocolo });
+  }
+  await b.commit().then(() => { toast(vendido ? 'Cliente anonimizado' : 'Cliente excluído definitivamente'); fecharModal(); render(); }).catch(falha);
+}
+
 function formLead(l, corretores, ccfg) {
   const novo = !l.id;
   const adm = isAdmin();
   const empOpts = Object.entries(S.emps).map(([id, e]) => [id, e.nome]);
   abrirModal(`<h2>${novo ? 'Novo cliente' : esc(l.nome)}</h2>
+    ${l.arquivado ? `<p class="card"><b>Arquivado</b> em ${dtFmt(l.arquivadoEm)}${l.arquivadoMotivo ? ` · motivo: ${esc(l.arquivadoMotivo)}` : ''}${l.anonimizado ? ' · dados pessoais anonimizados' : ''}</p>` : ''}
     <datalist id="dl-interesses">${ccfg.interesses.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
     <form id="flead"><div class="grid">
       <label>Nome do cliente<input name="nome" required value="${esc(l.nome)}" ${novo || adm ? '' : 'readonly'}></label>
@@ -786,16 +889,22 @@ function formLead(l, corretores, ccfg) {
       <label>Último contato<input name="dataUltimoContato" type="date" value="${esc(l.dataUltimoContato || '')}"></label>
       ${adm || novo ? `<label>Origem<select name="origem">${optSel(ccfg.origens, l.origem)}</select></label>
       <label>ID tráfego (criativo/campanha)<input name="idTrafego" value="${esc(l.idTrafego)}" placeholder="ex.: IG-REELS-12"></label>` : ''}
-      ${adm ? `<label>Corretor<select name="corretor">${optSel(opcoesCorretor(corretores, ccfg), valorCorretor(l), 'Sem corretor')}</select></label>
+      ${adm ? `<label>Corretor<select name="corretor">${optSel(opcoesCorretor(corretores, ccfg), valorCorretor(l), 'Sem corretor', l.corretorNome || 'Corretor inativo')}</select></label>
       <label>Status repasse<input name="statusRepasse" value="${esc(l.statusRepasse)}"></label>` : ''}
     </div>
     <label>Motivo de não fechamento / observações<textarea name="motivo">${esc(l.motivo || l.obs || '')}</textarea></label>
     <label>Anotações do atendimento<textarea name="notas">${esc(l.notas)}</textarea></label>
     <div class="linha"><button name="acao" value="contato">Salvar e registrar contato hoje</button><button class="sec" name="acao" value="salvar">Só salvar</button>
+      ${!novo && !l.arquivado ? '<button type="button" class="perigo" id="lead-arq">Arquivar cliente</button>' : ''}
+      ${!novo && l.arquivado ? '<button type="button" id="lead-rest">Restaurar cliente</button>' : ''}
+      ${!novo && l.arquivado && adm ? '<button type="button" class="perigo" id="lead-del">Excluir definitivamente (pedido do titular)</button>' : ''}
       ${l.telefone ? `<a class="btn sec" href="${wa(l.telefone)}" target="_blank" rel="noopener">WhatsApp do cliente</a>` : ''}
       ${(() => { const u = corretores.find((x) => x.id === l.corretorUid); return u?.telefone && !novo ? `<a class="btn sec" target="_blank" rel="noopener" href="${wa(u.telefone)}?text=${encodeURIComponent(`Olá ${u.nome || ''}! Cliente para você — ${l.nome} · WhatsApp ${l.telefone}${l.interesse ? ` · interesse ${l.interesse}` : ''}${l.origem ? ` · origem ${l.origem}` : ''}. Me retorne o andamento, por favor.`)}">Enviar ao corretor</a>` : ''; })()}</div>
     ${!novo && (l.origem || l.idTrafego) && !adm ? `<p class="mut">Origem: ${esc(l.origem || '—')}${l.idTrafego ? ` · ID tráfego ${esc(l.idTrafego)}` : ''}</p>` : ''}</form>`, (d) => {
     const form = $('#flead', d);
+    if ($('#lead-arq', d)) $('#lead-arq', d).onclick = () => arquivarLead(l);
+    if ($('#lead-rest', d)) $('#lead-rest', d).onclick = () => restaurarLead(l);
+    if ($('#lead-del', d)) $('#lead-del', d).onclick = () => excluirLeadDefinitivo(l);
     let acao = 'contato';
     form.querySelectorAll('button[name=acao]').forEach((b) => (b.onclick = () => { acao = b.value; }));
     form.onsubmit = async (e) => {
@@ -822,13 +931,15 @@ VIEWS.leads = async (v) => {
     getDocs(collection(db, isAdmin() ? 'users' : 'diretorio')) // equipe lê só o diretório com campos mínimos (LGPD)
   ]);
   const ccfg = configCRM(snapCfg?.exists?.() ? snapCfg.data() : {});
-  const ls = snapLeads.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const todos = snapLeads.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const arq = todos.filter((l) => l.arquivado);
+  const ls = todos.filter((l) => !l.arquivado); // arquivados ficam fora das listas e dos indicadores
   const corretores = snapUsers.docs.map((x) => ({ id: x.id, ...x.data() })).filter((u) => u.ativo && u.role !== 'pendente');
   const adm = isAdmin();
   const F = (S.filtroCRM ||= { status: 'ativos', temp: '', busca: '', emp: '' });
   const ef = (l) => statusEfetivo(l, ccfg);
   const termo = F.busca.trim().toLowerCase();
-  const vis = ls.filter((l) => (F.status === 'todos' || (F.status === 'ativos' ? emAndamento(l, ccfg) : ef(l) === F.status))
+  const vis = (F.arquivados ? arq : ls).filter((l) => (F.arquivados || F.status === 'todos' || (F.status === 'ativos' ? emAndamento(l, ccfg) : ef(l) === F.status))
     && (!F.emp || l.emp === F.emp) && (!F.temp || l.temperatura === F.temp) && (!F.semDono || !valorCorretor(l))
     && (!termo || `${l.nome} ${l.telefone} ${l.interesse} ${l.idTrafego} ${l.corretorNome}`.toLowerCase().includes(termo)))
     .sort((a, b) => (diasSemContato(b) ?? 999) - (diasSemContato(a) ?? 999));
@@ -851,7 +962,7 @@ VIEWS.leads = async (v) => {
     ${painel.map((x) => `<tr><td>${esc(x.chave)}</td><td>${x.leads}</td><td>${x.qualificados}</td><td>${x.visitas}</td><td>${x.propostas}</td><td>${x.vendas}</td><td>${x.perdidos}</td><td>${x.conversao.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</td></tr>`).join('') || '<tr><td colspan="8">Sem leads ainda.</td></tr>'}
     </table></div></details>
   <details class="card painel-trafego" id="crm-pers"><summary><h2 style="display:inline">Personalizar CRM</h2></summary>
-    <p class="mut">Uma opção por linha. No status, "Vendido" e "Perdido" são fixos e ficam sempre no fim.</p>
+    <p class="mut">Uma opção por linha. No status, "Vendido" e "Perdido" são fixos e ficam sempre no fim. Para renomear uma etapa sem perder os clientes dela, escreva <code>Nome atual =&gt; Novo nome</code>. Etapa com clientes não pode ser removida: mova-os antes.</p>
     <form id="fcrm"><div class="grid">
       <label>Status (etapas do funil)<textarea name="funil">${listaTxt(ccfg.funil.filter((e) => !['convertido', 'perdido'].includes(e.k)).map((e) => e.n))}</textarea></label>
       <label>Temperaturas<textarea name="temperaturas">${listaTxt(ccfg.temperaturas)}</textarea></label>
@@ -869,6 +980,7 @@ VIEWS.leads = async (v) => {
         .map(([k, n]) => `<option value="${k}" ${k === F.status ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <label>Temperatura<select id="crm-temp">${optSel(ccfg.temperaturas, F.temp, 'Todas')}</select></label>
       <button type="button" id="crm-novo">+ Novo cliente</button>
+      <label class="chk"><input type="checkbox" id="crm-arq" style="width:auto" ${F.arquivados ? 'checked' : ''}> Ver arquivados (${arq.length})</label>
       ${adm ? `<button type="button" id="crm-repassar" class="${F.semDono ? '' : 'sec'}" aria-pressed="${!!F.semDono}">Ver sem corretor${F.semDono ? ' (filtro ativo)' : ''}</button>` : ''}
     </div>
     <p class="mut">${vis.length} cliente(s). Clientes ficam em andamento por até ${ccfg.diasParaPerdido} dias sem contato; depois contam como perdidos até alguém registrar novo contato.${adm ? ' Edite status, temperatura, interesse, corretor e origem direto na linha.' : ''}</p>
@@ -882,7 +994,7 @@ VIEWS.leads = async (v) => {
         ${pp ? `<div class="tag st-perdido" title="Sem contato há mais de ${ccfg.diasParaPerdido} dias">perdido por prazo</div>` : ''}</td>
       <td>${adm ? `<select class="inl" data-campo="temperatura" aria-label="Temperatura">${optSel(ccfg.temperaturas, l.temperatura)}</select>` : chipTemp(l.temperatura)}${l.score !== null && l.score !== undefined && l.score !== '' ? `<div class="mut">score ${esc(l.score)}</div>` : ''}</td>
       <td class="${d !== null && d > alerta && !['convertido'].includes(e) ? 'atraso' : ''}">${d === null ? '—' : `${d} dia${d === 1 ? '' : 's'}`}</td>
-      <td>${adm ? `<select class="inl" data-campo="corretor" aria-label="Corretor">${optSel(opcoesCorretor(corretores, ccfg), valorCorretor(l), 'Sem corretor')}</select>` : esc(l.corretorNome || '—')}</td>
+      <td>${adm ? `<select class="inl" data-campo="corretor" aria-label="Corretor">${optSel(opcoesCorretor(corretores, ccfg), valorCorretor(l), 'Sem corretor', l.corretorNome || 'Corretor inativo')}</select>` : esc(l.corretorNome || '—')}</td>
       <td>${adm ? `<select class="inl" data-campo="origem" aria-label="Origem">${optSel(ccfg.origens, l.origem)}</select>` : esc(l.origem || '—')}${l.idTrafego ? `<div class="mut">${esc(l.idTrafego)}</div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8">Nenhum cliente neste filtro.</td></tr>'}
     </table></div>
   </div>`;
@@ -891,12 +1003,13 @@ VIEWS.leads = async (v) => {
   $('#crm-emp').onchange = (e) => { F.emp = e.target.value; render(); };
   $('#crm-st').onchange = (e) => { F.status = e.target.value; render(); };
   $('#crm-temp').onchange = (e) => { F.temp = e.target.value; render(); };
+  $('#crm-arq').onchange = (e) => { F.arquivados = e.target.checked; render(); };
   // Atalho do admin ("Ver sem corretor"): filtra os leads ainda sem corretor; escolha o corretor na coluna "Corretor".
   if ($('#crm-repassar')) $('#crm-repassar').onclick = () => { F.semDono = !F.semDono; if (F.semDono) F.status = 'ativos'; render(); };
   $('#crm-novo').onclick = () => formLead({ status: 'novo', emp: F.emp || S.empId }, corretores, ccfg);
   v.querySelectorAll('[data-lead]').forEach((tr) => (tr.onclick = (e) => {
     if (e.target.closest('.inl')) return;
-    formLead(ls.find((l) => l.id === tr.dataset.lead), corretores, ccfg);
+    formLead(todos.find((l) => l.id === tr.dataset.lead), corretores, ccfg);
   }));
   v.querySelectorAll('.inl').forEach((el) => (el.onchange = () => {
     const id = el.closest('[data-lead]').dataset.lead;
@@ -909,8 +1022,11 @@ VIEWS.leads = async (v) => {
     e.preventDefault();
     const f = dados(e.target);
     const linhas = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const funilNovo = lerFunil(linhas(f.funil), ccfg.funil);
+    const emUso = etapasEmUso(todos, ccfg.funil, configCRM({ funil: funilNovo }).funil);
+    if (emUso.length) return toast(`Não dá para remover etapa com clientes: ${emUso.map((x) => `${x.n} (${x.qtd})`).join(', ')}. Renomeie com "Nome atual => Novo nome" ou mova os clientes antes.`, true);
     const novoCfg = configCRM({
-      funil: linhas(f.funil), temperaturas: linhas(f.temperaturas), origens: linhas(f.origens), interesses: linhas(f.interesses),
+      funil: funilNovo, temperaturas: linhas(f.temperaturas), origens: linhas(f.origens), interesses: linhas(f.interesses),
       perfis: linhas(f.perfis), corretoresExtras: linhas(f.corretoresExtras), diasParaPerdido: num(f.diasParaPerdido)
     });
     await setDoc(doc(db, 'config', 'crm'), { ...novoCfg, atualizadoEm: serverTimestamp() })
@@ -919,6 +1035,7 @@ VIEWS.leads = async (v) => {
 };
 
 // ---------- agenda ----------
+const TIPOS_AGENDA = ['Visita ao condomínio', 'Ligação', 'Reunião', 'Assinatura'];
 VIEWS.agenda = async (v) => {
   const ev = (await lista('agenda')).sort((a, b) => `${a.data}${a.hora}`.localeCompare(`${b.data}${b.hora}`));
   v.innerHTML = `<div class="card"><h2>Novo compromisso</h2><form id="fa"><div class="grid">
@@ -927,13 +1044,34 @@ VIEWS.agenda = async (v) => {
     <label>Cliente<input name="cliente" required></label></div><label>Observação<input name="obs"></label><button>Adicionar</button></form></div>
   <div class="card"><h2>Próximos compromissos</h2><table>
     ${ev.filter((e) => e.data >= hoje()).map((e) => `<tr><td>${esc(e.data.split('-').reverse().join('/'))} ${esc(e.hora)}</td><td><b>${esc(e.tipo)}</b> — ${esc(e.cliente)}
-      <div class="mut">${esc(e.obs)}${isAdmin() ? ` · ${esc(e.corretorNome)}` : ''}</div></td><td><button class="sec" data-del="${e.id}">Excluir</button></td></tr>`).join('') || '<tr><td>Nada agendado.</td></tr>'}
+      <div class="mut">${esc(e.obs)}${isAdmin() ? ` · ${esc(e.corretorNome)}` : ''}</div></td><td><div class="linha"><button class="sec" data-edit="${e.id}">Editar</button><button class="sec" data-del="${e.id}">Excluir</button></div></td></tr>`).join('') || '<tr><td>Nada agendado.</td></tr>'}
   </table></div>`;
   $('#fa').onsubmit = async (e) => {
     e.preventDefault();
     await addDoc(collection(db, 'agenda'), { ...base(), ...dados(e.target) }).then(() => { toast('Agendado'); render(); }).catch(falha);
   };
-  v.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => deleteDoc(doc(db, 'agenda', b.dataset.del)).then(render).catch(falha)));
+  v.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => {
+    const e = ev.find((x) => x.id === b.dataset.edit);
+    abrirModal(`<h2>Editar compromisso</h2><form id="fae"><div class="grid">
+      <label>Data<input name="data" type="date" required value="${esc(e.data)}"></label><label>Hora<input name="hora" type="time" required value="${esc(e.hora)}"></label>
+      <label>Tipo<select name="tipo">${optSel(TIPOS_AGENDA, e.tipo, 'Tipo')}</select></label>
+      <label>Cliente<input name="cliente" required value="${esc(e.cliente)}"></label></div>
+      <label>Observação<input name="obs" value="${esc(e.obs)}"></label><button>Salvar</button></form>`, (d) => {
+      $('#fae', d).onsubmit = async (ev2) => {
+        ev2.preventDefault();
+        await updateDoc(doc(db, 'agenda', e.id), dados(ev2.target)).then(() => { toast('Compromisso atualizado'); fecharModal(); render(); }).catch(falha);
+      };
+    });
+  }));
+  v.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
+    const e = ev.find((x) => x.id === b.dataset.del);
+    const m = await confirmar({ titulo: 'Excluir este compromisso?', texto: `${e.tipo} em ${e.data.split('-').reverse().join('/')}. Não dá para desfazer.`, botao: 'Excluir', motivo: 'opcional' });
+    if (!m) return;
+    const bt = writeBatch(db);
+    bt.delete(doc(db, 'agenda', e.id));
+    auditar(bt, { acao: 'exclusao', colecao: 'agenda', docId: e.id, antes: { tipo: e.tipo, data: e.data }, motivo: m.motivo });
+    await bt.commit().then(() => { toast('Compromisso excluído'); render(); }).catch(falha);
+  }));
 };
 
 // ---------- pré-cadastros ----------
@@ -947,7 +1085,7 @@ VIEWS.precad = async (v) => {
   <div class="card"><h2>Pré-cadastros</h2><div class="tab-wrap"><table><tr><th>Data</th><th>Cliente</th><th>Contato</th>${isAdmin() ? '<th>Corretor</th>' : ''}<th></th></tr>
     ${ps.map((p) => `<tr><td>${dtFmt(p.criadoEm)}</td><td>${esc(p.nome)}<div class="mut">${esc(p.obs)}</div></td>
       <td><a href="${wa(p.whatsapp)}" target="_blank" rel="noopener">${esc(p.whatsapp)}</a><div class="mut">${esc(p.email)}</div></td>
-      ${isAdmin() ? `<td>${esc(p.corretorNome)}</td>` : ''}<td><button class="sec" data-del="${p.id}">Excluir</button></td></tr>`).join('') || '<tr><td colspan="5">Nenhum.</td></tr>'}
+      ${isAdmin() ? `<td>${esc(p.corretorNome)}</td>` : ''}<td><div class="linha"><button class="sec" data-edit="${p.id}">Editar</button><button class="sec" data-del="${p.id}">Excluir</button></div></td></tr>`).join('') || '<tr><td colspan="5">Nenhum.</td></tr>'}
   </table></div></div>`;
   $('#fp').onsubmit = async (e) => {
     e.preventDefault();
@@ -955,7 +1093,30 @@ VIEWS.precad = async (v) => {
     if (f.cpf && !cpfValido(f.cpf)) return toast('CPF inválido', true);
     await addDoc(collection(db, 'precadastros'), { ...base(), ...f }).then(() => { toast('Salvo'); render(); }).catch(falha);
   };
-  v.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => confirm('Excluir?') && deleteDoc(doc(db, 'precadastros', b.dataset.del)).then(render).catch(falha)));
+  v.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => {
+    const p = ps.find((x) => x.id === b.dataset.edit);
+    abrirModal(`<h2>Editar pré-cadastro</h2><form id="fpe"><div class="grid">
+      <label>Nome completo<input name="nome" required value="${esc(p.nome)}"></label><label>CPF<input name="cpf" value="${esc(p.cpf)}"></label>
+      <label>WhatsApp<input name="whatsapp" required value="${esc(p.whatsapp)}"></label><label>E-mail<input name="email" type="email" value="${esc(p.email)}"></label>
+      <label>Renda familiar aprox.<input name="renda" value="${esc(p.renda)}"></label></div>
+      <label>Observação<textarea name="obs">${esc(p.obs)}</textarea></label><button>Salvar</button></form>`, (d) => {
+      $('#fpe', d).onsubmit = async (e2) => {
+        e2.preventDefault();
+        const f = dados(e2.target);
+        if (f.cpf && !cpfValido(f.cpf)) return toast('CPF inválido', true);
+        await updateDoc(doc(db, 'precadastros', p.id), f).then(() => { toast('Pré-cadastro atualizado'); fecharModal(); render(); }).catch(falha);
+      };
+    });
+  }));
+  v.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
+    const p = ps.find((x) => x.id === b.dataset.del);
+    const m = await confirmar({ titulo: 'Excluir este pré-cadastro?', texto: 'Os dados do cliente (inclusive CPF) são apagados e não dá para desfazer.', botao: 'Excluir', motivo: 'opcional' });
+    if (!m) return;
+    const bt = writeBatch(db);
+    bt.delete(doc(db, 'precadastros', p.id));
+    auditar(bt, { acao: 'exclusao', colecao: 'precadastros', docId: p.id, motivo: m.motivo });
+    await bt.commit().then(() => { toast('Pré-cadastro excluído'); render(); }).catch(falha);
+  }));
 };
 
 // ---------- comissões ----------
@@ -1001,6 +1162,39 @@ async function sincronizarDiretorio(users) {
 }
 const sincronizarTodos = async () => sincronizarDiretorio((await getDocs(collection(db, 'users'))).docs.map((d) => ({ id: d.id, ...d.data() })));
 
+// C0: backup completo em JSON, baixado no computador do admin (não passa por servidor nem repositório).
+const COLECOES_BACKUP = ['leads', 'users', 'agenda', 'precadastros', 'lotes', 'vendas', 'reservas', 'solicitacoes', 'propostas', 'empreendimentos', 'diretorio', 'auditoria'];
+const jsonSeguro = (x) => JSON.parse(JSON.stringify(x, function (k, val) {
+  const orig = this[k]; // Timestamp do Firestore -> texto ISO
+  return orig && typeof orig.toDate === 'function' ? orig.toDate().toISOString() : val;
+}));
+async function baixarBackup() {
+  if (!isAdmin()) return;
+  toast('Gerando backup…');
+  const dadosBackup = { geradoEm: new Date().toISOString(), geradoPor: S.user.uid, colecoes: {}, contagens: {} };
+  for (const col of COLECOES_BACKUP) {
+    const snap = await getDocs(collection(db, col));
+    dadosBackup.colecoes[col] = snap.docs.map((d) => ({ id: d.id, ...jsonSeguro(d.data()) }));
+    dadosBackup.contagens[col] = snap.size;
+  }
+  const cfgs = await getDocs(collection(db, 'config'));
+  dadosBackup.colecoes.config = cfgs.docs.map((d) => ({ id: d.id, ...jsonSeguro(d.data()) }));
+  dadosBackup.contagens.config = cfgs.size;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(dadosBackup, null, 1)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = `backup-portal-${hoje()}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast(`Backup baixado: ${Object.entries(dadosBackup.contagens).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+}
+async function verAuditoria() {
+  const snap = await getDocs(query(collection(db, 'auditoria'), orderBy('em', 'desc'), limit(100)));
+  const linhas = snap.docs.map((d) => d.data());
+  abrirModal(`<h2>Auditoria (últimos 100)</h2><div class="tab-wrap"><table><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Onde</th><th>Motivo / protocolo</th></tr>
+    ${linhas.map((a) => `<tr><td>${dtFmt(a.em)}</td><td>${esc(a.nome || a.uid)}</td><td>${esc(rotulo(a.acao))}</td><td>${esc(a.colecao)}<div class="mut">${esc(a.docId)}</div></td>
+      <td>${esc(a.motivo || '')}${a.protocolo ? `<div class="mut">Protocolo ${esc(a.protocolo)}</div>` : ''}</td></tr>`).join('') || '<tr><td colspan="5">Nenhum registro.</td></tr>'}</table></div>`);
+}
+
 VIEWS.admin = async (v) => {
   const [us, vendas, sols, rod] = await Promise.all([
     getDocs(collection(db, 'users')),
@@ -1037,12 +1231,15 @@ VIEWS.admin = async (v) => {
     <h3>Corretores no rodízio de ${esc(c.nome)}</h3>
     ${corretores.map((u) => `<label><input type="checkbox" style="width:auto" data-rod="${u.id}" ${fila.includes(u.id) ? 'checked' : ''}> ${esc(u.nome || u.email)}</label>`).join('') || '<p class="mut">Nenhum corretor ativo.</p>'}
   </div>
+  <div class="card"><h2>Backup e auditoria</h2>
+    <p class="mut">O backup baixa um arquivo JSON com clientes, usuários, agenda, pré-cadastros, lotes, vendas, reservas e a configuração do CRM. <b>Contém dados pessoais:</b> guarde só em local restrito, nunca no repositório, e-mail ou grupos. Faça antes de mudanças grandes.</p>
+    <div class="linha"><button id="bkp">Baixar backup (JSON)</button><button class="sec" id="aud">Ver auditoria (últimos 100)</button></div></div>
   <div class="card"><h2>Usuários do portal</h2><p class="mut">"Equipe interna" vê o CRM; "Corretor parceiro" não. Aprovar dá acesso como corretor parceiro.</p><div class="tab-wrap"><table><tr><th>Nome</th><th>Contato</th><th>CRECI</th><th>Parceria</th><th>Situação</th><th></th></tr>
     ${users.map((u) => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}<div class="mut">${esc(u.telefone)}</div></td><td>${esc(u.creci)}</td>
       <td>${(u.parcerias || []).map((p) => esc(nomeParceria(p))).join('<br>') || '<span class="mut">—</span>'}</td>
       <td>${u.role === 'pendente' ? '<span class="tag reservado">pendente</span>' : !u.ativo ? '<span class="tag vendido">inativo</span>'
         : u.id === S.user.uid ? '<span class="tag disponivel">administrador</span>' : `<select data-papel="${u.id}" aria-label="Papel">${PAPEIS.map(([k, n]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`}</td>
-      <td>${u.id === S.user.uid ? '' : u.ativo ? `<button class="perigo" data-off="${u.id}">Desativar</button>` : `<button data-on="${u.id}">Aprovar</button>`}</td></tr>`).join('')}
+      <td><div class="linha"><button class="sec" data-uedit="${u.id}">Editar</button>${u.id === S.user.uid ? '' : `${u.ativo ? `<button class="perigo" data-off="${u.id}">Desativar</button>` : `<button data-on="${u.id}">Aprovar</button>`}<button class="sec" data-udel="${u.id}">Excluir</button>`}</div></td></tr>`).join('')}
   </table></div></div>
   ${S.empId ? `<div class="card"><h2>Importar / atualizar lotes</h2>
     <p class="mut">Uma linha por lote: <code>quadra;lote;area;preco;status</code> (status: disponivel, reservado ou vendido). Pode colar direto do Google Sheets (colunas separadas por tab). Preço vazio aparece como "Preço a confirmar". Para ajustar um lote só, toque nele na aba Disponibilidade e use "Editar lote".</p>
@@ -1089,7 +1286,40 @@ VIEWS.admin = async (v) => {
   on('[data-on]', (b) => updateDoc(doc(db, 'users', b.dataset.on), { role: 'corretor', ativo: true }).then(sincronizarTodos).then(render));
   v.querySelectorAll('[data-papel]').forEach((sel) => (sel.onchange = () => updateDoc(doc(db, 'users', sel.dataset.papel), { role: sel.value })
     .then(sincronizarTodos).then(() => toast(`Papel alterado para ${PAPEIS.find(([k]) => k === sel.value)[1]}`)).catch(falha)));
-  on('[data-off]', (b) => confirm('Desativar este acesso?') ? updateDoc(doc(db, 'users', b.dataset.off), { ativo: false }).then(sincronizarTodos).then(render) : Promise.resolve());
+  on('[data-off]', async (b) => {
+    const u = users.find((x) => x.id === b.dataset.off);
+    const m = await confirmar({ titulo: `Desativar o acesso de ${u.nome || u.email}?`, texto: 'A pessoa não entra mais no portal. Dá para reativar depois em "Aprovar".', botao: 'Desativar', motivo: 'obrigatorio' });
+    if (!m) return;
+    const bt = writeBatch(db);
+    bt.update(doc(db, 'users', u.id), { ativo: false });
+    auditar(bt, { acao: 'desativacao', colecao: 'users', docId: u.id, antes: { role: u.role }, motivo: m.motivo });
+    await bt.commit(); await sincronizarTodos(); render();
+  });
+  on('[data-uedit]', async (b) => {
+    const u = users.find((x) => x.id === b.dataset.uedit);
+    abrirModal(`<h2>Editar ${esc(u.nome || u.email)}</h2><form id="fue"><div class="grid">
+      <label>Nome<input name="nome" required value="${esc(u.nome)}"></label><label>Telefone<input name="telefone" value="${esc(u.telefone)}"></label>
+      <label>CRECI<input name="creci" value="${esc(u.creci)}"></label></div><button>Salvar</button></form>`, (d) => {
+      $('#fue', d).onsubmit = async (e2) => {
+        e2.preventDefault();
+        const f = dados(e2.target);
+        await updateDoc(doc(db, 'users', u.id), { nome: f.nome, telefone: f.telefone, creci: f.creci }).then(sincronizarTodos)
+          .then(() => { toast('Dados atualizados'); fecharModal(); render(); }).catch(falha);
+      };
+    });
+  });
+  on('[data-udel]', async (b) => {
+    const u = users.find((x) => x.id === b.dataset.udel);
+    const m = await confirmar({ titulo: 'Excluir cadastro de usuário', texto: 'O cadastro é apagado (nome, telefone, CRECI). Os clientes dele no CRM continuam com o nome do corretor registrado. Se a pessoa entrar de novo, cai como pendente. A conta de login fica no Firebase Authentication (remova lá, se for o caso).', digitar: u.nome || u.email, botao: 'Excluir cadastro', motivo: 'obrigatorio' });
+    if (!m) return;
+    const bt = writeBatch(db);
+    bt.delete(doc(db, 'users', u.id));
+    bt.delete(doc(db, 'diretorio', u.id));
+    auditar(bt, { acao: 'exclusao', colecao: 'users', docId: u.id, antes: { role: u.role }, motivo: m.motivo });
+    await bt.commit(); toast('Cadastro excluído'); render();
+  });
+  if ($('#bkp')) $('#bkp').onclick = () => baixarBackup().catch(falha);
+  if ($('#aud')) $('#aud').onclick = () => verAuditoria().catch(falha);
   on('[data-va]', async (b) => {
     const x = vs.find((y) => y.id === b.dataset.va);
     const bt = writeBatch(db);
@@ -1097,9 +1327,13 @@ VIEWS.admin = async (v) => {
     bt.update(doc(db, 'lotes', x.loteId), { status: 'vendido', reservaAte: null });
     await bt.commit(); toast('Venda aprovada'); render();
   });
-  const recusar = (col, id) => {
-    const resposta = prompt('Motivo da recusa (o corretor verá):') ?? '';
-    return updateDoc(doc(db, col, id), { status: 'recusada', resposta }).then(() => { toast('Recusada'); render(); });
+  const recusar = async (col, id) => {
+    const m = await confirmar({ titulo: 'Recusar', texto: 'O corretor verá o motivo.', botao: 'Recusar', motivo: 'obrigatorio' });
+    if (!m) return;
+    const bt = writeBatch(db);
+    bt.update(doc(db, col, id), { status: 'recusada', resposta: m.motivo });
+    auditar(bt, { acao: 'recusa', colecao: col, docId: id, motivo: m.motivo });
+    await bt.commit(); toast('Recusada'); render();
   };
   on('[data-vr]', (b) => recusar('vendas', b.dataset.vr));
   on('[data-sr]', (b) => recusar('solicitacoes', b.dataset.sr));
@@ -1146,7 +1380,7 @@ VIEWS.admin = async (v) => {
       const n = String(nome || '').trim().toLowerCase();
       return n ? ativos.find((u) => String(u.nome || '').toLowerCase().split(' ')[0] === n.split(' ')[0]) : null;
     };
-    if (!confirm(`${leads.length} cliente(s) serão importados${semEmp ? ` (${semEmp} sem empreendimento irão para ${c.nome})` : ''}. Confirmar?`)) return;
+    if (!await confirmar({ titulo: 'Importar clientes', texto: `${leads.length} cliente(s) serão importados${semEmp ? ` (${semEmp} sem empreendimento irão para ${c.nome})` : ''}. Clientes já existentes pelo ID são atualizados.`, botao: 'Importar', perigo: false })) return;
     try {
       let semCorretor = 0;
       for (let i = 0; i < leads.length; i += 400) {
@@ -1171,7 +1405,7 @@ VIEWS.admin = async (v) => {
     if (!linhas.length) return toast('Nenhuma linha de lote reconhecida. Copie a partir da coluna QUADRA.', true);
     const { ops, resumo } = planejarTabelaPP(linhas, S.lotes.filter((l) => l.emp === S.empId),
       { emp: S.empId, marcarAusentes: $('#ausentes-vendidos').checked });
-    if (!confirm(`${resumo.disponiveis} lote(s) ficarão disponíveis com a tabela oficial${resumo.vendidos ? ` e ${resumo.vendidos} lote(s) serão marcados como VENDIDOS` : ''}${resumo.reservasMantidas ? ` (${resumo.reservasMantidas} reserva(s) mantida(s))` : ''}${resumo.vendidosMantidos ? `; ${resumo.vendidosMantidos} lote(s) já vendido(s) continuam vendidos` : ''}. Confirmar?`)) return;
+    if (!await confirmar({ titulo: 'Importar tabela de vendas', texto: `${resumo.disponiveis} lote(s) ficarão disponíveis com a tabela oficial${resumo.vendidos ? ` e ${resumo.vendidos} lote(s) serão marcados como VENDIDOS` : ''}${resumo.reservasMantidas ? ` (${resumo.reservasMantidas} reserva(s) mantida(s))` : ''}${resumo.vendidosMantidos ? `; ${resumo.vendidosMantidos} lote(s) já vendido(s) continuam vendidos` : ''}.`, botao: 'Importar tabela', perigo: false })) return;
     try {
       for (let i = 0; i < ops.length; i += 400) {
         const b = writeBatch(db);
@@ -1224,7 +1458,16 @@ function formEditarLote(l) {
       <label>Área m²<input name="area" inputmode="decimal" value="${esc(l.area)}"></label>
       <label>Preço (vazio = a confirmar)<input name="preco" inputmode="decimal" value="${num(l.preco) > 0 ? esc(l.preco) : ''}"></label>
       <label>Situação<select name="status">${Object.entries(STATUS_LOTE).map(([k, n]) => `<option value="${k}" ${l.status === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    </div><button>Salvar lote</button></form>`, (d) => {
+    </div><div class="linha"><button>Salvar lote</button>
+      <button type="button" class="perigo" id="le-del" ${l.status === 'disponivel' ? '' : 'disabled title="Só lote disponível pode ser excluído"'}>Excluir lote</button></div></form>`, (d) => {
+    $('#le-del', d).onclick = async () => {
+      const m = await confirmar({ titulo: `Excluir Q${l.quadra} L${l.lote}?`, texto: 'O lote sai do portal (mapa, tabela e simulador). Para voltar, é preciso importar de novo.', digitar: `Q${l.quadra} L${l.lote}`, botao: 'Excluir lote', motivo: 'obrigatorio' });
+      if (!m) return;
+      const bt = writeBatch(db);
+      bt.delete(doc(db, 'lotes', l.id));
+      auditar(bt, { acao: 'exclusao', colecao: 'lotes', docId: l.id, antes: { quadra: l.quadra, lote: l.lote, area: l.area, status: l.status }, motivo: m.motivo });
+      await bt.commit().then(() => toast('Lote excluído')).catch(falha);
+    };
     $('#fe', d).onsubmit = async (e) => {
       e.preventDefault();
       const f = dados(e.target);

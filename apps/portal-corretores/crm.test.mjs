@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lerTSV, lerPlanilhaCRM, painelTrafego, qualificado, diasSemContato, chegouEm, statusEfetivo, configCRM, rotuloStatus } from './public/crm.js';
+import { lerTSV, lerPlanilhaCRM, painelTrafego, qualificado, diasSemContato, chegouEm, statusEfetivo, configCRM, rotuloStatus, lerFunil, etapasEmUso, CRM_PADRAO } from './public/crm.js';
 
 const cab = ['ID', 'DATA DE ULTIMO CONTATO', 'NOME DO CLIENTE', '"INTERESSE \n(LOTE / QUADRA)"', 'TELEFONE', 'EMPREENDIMENTO', 'VALOR PROPOSTO',
   'ORIGEM', 'PERFIL', 'ESTADO/STATUS', 'MOTIVO DE NAO FECHAMENTO', 'DIAS SEM CONTATO', 'PAGAMENTO / PRAZO', 'TEMPERATURA', 'SCORE',
@@ -69,4 +69,19 @@ test('listas personalizadas: funil com etapas novas, Vendido e Perdido sempre no
   assert.deepEqual(c.origens, ['Facebook']);
   assert.deepEqual(c.temperaturas, ['Fria', 'Morna', 'Quente']);
   assert.equal(c.diasParaPerdido, 20);
+});
+
+test('lerFunil: renomear com "=>" mantém a chave e não perde clientes', () => {
+  const f = lerFunil(['Novo', 'Em atendimento', 'Visitou => Visita feita', 'Etapa nova'], CRM_PADRAO.funil);
+  assert.deepEqual(f.map((e) => e.k), ['novo', 'em_atendimento', 'visitou', 'etapa_nova']);
+  assert.equal(f[2].n, 'Visita feita');
+  const cfg = configCRM({ funil: f });
+  assert.equal(rotuloStatus('visitou', cfg), 'Visita feita');
+});
+
+test('etapasEmUso: bloqueia remover etapa que ainda tem clientes', () => {
+  const leads = [{ status: 'visitou' }, { status: 'visitou' }, { status: 'novo' }, {}];
+  const novo = lerFunil(['Novo', 'Em atendimento'], CRM_PADRAO.funil);
+  assert.deepEqual(etapasEmUso(leads, CRM_PADRAO.funil, novo), [{ n: 'Visitou', qtd: 2 }]);
+  assert.deepEqual(etapasEmUso(leads, CRM_PADRAO.funil, CRM_PADRAO.funil), []);
 });

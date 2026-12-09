@@ -2,7 +2,7 @@
 import test, { before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, query, where } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, addDoc, collection, query, where, serverTimestamp } from 'firebase/firestore';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8085').split(':');
 let env;
@@ -36,6 +36,7 @@ beforeEach(async () => {
     await setDoc(doc(d, 'vendas', 'v1'), { corretorUid: 'cor1', status: 'em_analise' });
     await setDoc(doc(d, 'propostas', 'p1'), { corretorUid: 'cor1' });
     await setDoc(doc(d, 'leads', 'ld1'), { nome: 'Lead', corretorUid: 'cor1', corretorNome: 'Corretor Um', origem: 'x', idTrafego: 't', statusRepasse: 'a' });
+    await setDoc(doc(d, 'leads', 'lda'), { nome: 'Arquivado', corretorUid: 'cor1', arquivado: true, arquivadoPor: 'adm' });
     await setDoc(doc(d, 'precadastros', 'pc1'), { corretorUid: 'cor1' });
     await setDoc(doc(d, 'agenda', 'a1'), { corretorUid: 'cor1' });
     await setDoc(doc(d, 'config', 'crm'), { diasParaPerdido: 20 });
@@ -121,7 +122,7 @@ test('CRM: equipe não altera corretor/origem/tráfego/repasse nem exclui; admin
   }
   await assertFails(deleteDoc(doc(db('eq'), 'leads', 'ld1')));
   await assertSucceeds(updateDoc(doc(db('adm'), 'leads', 'ld1'), { origem: 'nova' }));
-  await assertSucceeds(deleteDoc(doc(db('adm'), 'leads', 'ld1')));
+  await assertFails(deleteDoc(doc(db('adm'), 'leads', 'ld1'))); // precisa estar arquivado antes (veja teste de exclusão definitiva)
 });
 
 test('preços e empreendimentos: só admin altera', async () => {
@@ -163,4 +164,69 @@ test('propostas são imutáveis (rastro jurídico), inclusive para o admin', asy
     await assertFails(updateDoc(doc(db(uid), 'propostas', 'p1'), { x: 1 }));
     await assertFails(deleteDoc(doc(db(uid), 'propostas', 'p1')));
   }
+});
+
+const aud = (uid, extra = {}) => ({ acao: 'arquivar', colecao: 'leads', docId: 'ld1', uid, nome: 'X', em: serverTimestamp(), antes: { status: 'novo' }, motivo: 'teste', ...extra });
+const arq = (uid, extra = {}) => ({ arquivado: true, arquivadoPor: uid, arquivadoEm: serverTimestamp(), arquivadoMotivo: 'teste', ...extra });
+
+test('arquivar lead: equipe e admin arquivam e restauram; corretor parceiro não', async () => {
+  await assertSucceeds(updateDoc(doc(db('eq'), 'leads', 'ld1'), arq('eq')));
+  await assertSucceeds(updateDoc(doc(db('eq'), 'leads', 'ld1'), { arquivado: false, arquivadoPor: null }));
+  await assertSucceeds(updateDoc(doc(db('adm'), 'leads', 'ld1'), arq('adm')));
+  await assertFails(updateDoc(doc(db('cor1'), 'leads', 'ld1'), arq('cor1')));
+  await assertFails(updateDoc(doc(db('pend'), 'leads', 'ld1'), arq('pend')));
+});
+
+test('arquivar lead: equipe não arquivar em nome de outro usuário', async () => {
+  await assertFails(updateDoc(doc(db('eq'), 'leads', 'ld1'), arq('adm')));
+  await assertFails(updateDoc(doc(db('eq'), 'leads', 'ld1'), { arquivadoPor: 'adm' }));
+});
+
+test('exclusão definitiva de lead: só admin e só se já arquivado', async () => {
+  await assertFails(deleteDoc(doc(db('adm'), 'leads', 'ld1')));
+  await assertFails(deleteDoc(doc(db('eq'), 'leads', 'lda')));
+  await assertFails(deleteDoc(doc(db('cor1'), 'leads', 'lda')));
+  await assertSucceeds(deleteDoc(doc(db('adm'), 'leads', 'lda')));
+});
+
+test('auditoria: equipe/corretor registram só em nome próprio; só admin lê; ninguém edita nem apaga', async () => {
+  await assertSucceeds(addDoc(collection(db('eq'), 'auditoria'), aud('eq')));
+  await assertSucceeds(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1', { acao: 'cancelamento', colecao: 'reservas' })));
+  await assertFails(addDoc(collection(db('eq'), 'auditoria'), aud('adm')));
+  await assertFails(addDoc(collection(db('pend'), 'auditoria'), aud('pend')));
+  await assertFails(addDoc(collection(db(), 'auditoria'), aud('x')));
+  await assertFails(addDoc(collection(db('eq'), 'auditoria'), aud('eq', { acao: 'qualquer' })));
+  await assertFails(addDoc(collection(db('eq'), 'auditoria'), aud('eq', { cpf: '123' })));
+  await assertFails(addDoc(collection(db('eq'), 'auditoria'), aud('eq', { em: new Date() })));
+  const ref = await addDoc(collection(db('adm'), 'auditoria'), aud('adm', { acao: 'exclusao_definitiva', protocolo: 'P-1' }));
+  await assertSucceeds(getDoc(doc(db('adm'), 'auditoria', ref.id)));
+  await assertFails(getDoc(doc(db('eq'), 'auditoria', ref.id)));
+  await assertFails(getDocs(collection(db('cor1'), 'auditoria')));
+  for (const uid of ['adm', 'eq']) {
+    await assertFails(updateDoc(doc(db(uid), 'auditoria', ref.id), { motivo: 'adulterado' }));
+    await assertFails(deleteDoc(doc(db(uid), 'auditoria', ref.id)));
+  }
+});
+
+test('agenda e pré-cadastros: dono edita e apaga, mas não passa o registro para outro corretor', async () => {
+  for (const [c, id] of [['agenda', 'a1'], ['precadastros', 'pc1']]) {
+    await assertSucceeds(updateDoc(doc(db('cor1'), c, id), { obs: 'editado' }));
+    await assertFails(updateDoc(doc(db('cor1'), c, id), { corretorUid: 'cor2' }));
+    await assertFails(updateDoc(doc(db('cor2'), c, id), { obs: 'x' }));
+    await assertFails(deleteDoc(doc(db('cor2'), c, id)));
+    await assertSucceeds(updateDoc(doc(db('adm'), c, id), { obs: 'adm' }));
+    await assertSucceeds(deleteDoc(doc(db('cor1'), c, id)));
+  }
+});
+
+test('admin: edita usuário, exclui lote, estorna venda; equipe e corretor não', async () => {
+  await assertSucceeds(updateDoc(doc(db('adm'), 'users', 'cor1'), { nome: 'Novo Nome', telefone: '1' }));
+  await assertSucceeds(deleteDoc(doc(db('adm'), 'users', 'inativo')));
+  await assertFails(deleteDoc(doc(db('eq'), 'users', 'cor2')));
+  await assertFails(updateDoc(doc(db('eq'), 'users', 'cor2'), { nome: 'x' }));
+  await assertSucceeds(deleteDoc(doc(db('adm'), 'lotes', 'L1')));
+  await assertFails(deleteDoc(doc(db('eq'), 'lotes', 'L2')));
+  await assertFails(deleteDoc(doc(db('cor1'), 'lotes', 'L2')));
+  await assertSucceeds(updateDoc(doc(db('adm'), 'vendas', 'v1'), { status: 'estornada', estornoMotivo: 'x' }));
+  await assertFails(updateDoc(doc(db('cor1'), 'vendas', 'v1'), { status: 'estornada' }));
 });

@@ -36,6 +36,23 @@ export function configCRM(doc = {}) {
     diasParaPerdido: num(doc.diasParaPerdido) > 0 ? num(doc.diasParaPerdido) : CRM_PADRAO.diasParaPerdido
   };
 }
+// Etapas do funil digitadas pelo Admin, uma por linha. "Nome atual => Novo nome" renomeia mantendo a chave,
+// para os clientes que já estão nessa etapa não se perderem.
+export function lerFunil(linhas, atual = CRM_PADRAO.funil) {
+  const porNome = new Map(atual.map((e) => [slug(e.n), e]));
+  return linhas.map((linha) => {
+    const [a, b] = String(linha).split('=>').map((x) => x.trim());
+    const nome = b || a;
+    const antiga = porNome.get(slug(a));
+    return antiga ? { k: antiga.k, n: nome } : { k: slug(nome), n: nome };
+  }).filter((e) => e.k && e.n);
+}
+// Etapas removidas do funil que ainda têm clientes (a gravação deve ser bloqueada).
+export function etapasEmUso(leads, funilAntigo, funilNovo) {
+  const novas = new Set(funilNovo.map((e) => e.k));
+  return funilAntigo.filter((e) => !novas.has(e.k))
+    .map((e) => ({ n: e.n, qtd: leads.filter((l) => (l.status || 'novo') === e.k).length })).filter((x) => x.qtd > 0);
+}
 export const rotuloStatus = (k, cfg = CRM_PADRAO) => cfg.funil.find((e) => e.k === k)?.n || ROTULO_STATUS[k] || k || '—';
 
 // Lead qualificado = temperatura quente ou score alto (regra da gestão comercial).
