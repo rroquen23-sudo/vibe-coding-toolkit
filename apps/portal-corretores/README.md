@@ -105,6 +105,13 @@ Toda ação destrutiva abre o mesmo modal de confirmação (com motivo) e grava 
 | Agenda | corretor | dono ou admin | n/a | dono ou admin |
 | Pré-cadastros | corretor | dono ou admin | n/a | dono ou admin |
 
+Limites conhecidos (aceitos por ora):
+- **Vendas concluídas:** o lead é anonimizado, mas `vendas/{id}` mantém nome e CPF do cliente (guarda fiscal/contratual). **Pendente: confirmação jurídica** do prazo de guarda e do que pode ser anonimizado, antes da primeira exclusão real de cliente com venda.
+- **Trava de etapa do funil em uso:** vale só na interface; uma gravação direta de `config/crm` pelo console (só admin consegue) não é bloqueada.
+- **Auditoria:** equipe e admin registram qualquer ação; corretor parceiro só registra cancelar reserva e excluir os próprios compromissos/pré-cadastros (as regras recusam o resto).
+
+Testes da interface (Chromium, Firebase falso em memória, sem erro de console): admin (arquivar, restaurar, excluir definitivo com digitação, anonimizar, usuários, lote, estorno, backup, auditoria, funil), equipe (arquiva e restaura, não vê Admin, "Ver sem corretor" nem exclusão definitiva) e corretor parceiro (não vê CRM nem Admin; edita e exclui agenda e pré-cadastro pelo modal padrão). As regras são testadas à parte no emulador (`rules-tests`).
+
 Backup: **Admin > Backup e auditoria > Baixar backup (JSON)** gera um arquivo com todas as coleções e as contagens por coleção. O arquivo tem dados pessoais: guarde em local restrito, fora do repositório (`backup-portal-*.json` está no `.gitignore`).
 
 ## Privacidade (LGPD)

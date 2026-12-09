@@ -24,7 +24,7 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys()
           .hasAny(['arquivado', 'arquivadoPor', 'arquivadoEm', 'arquivadoMotivo'])
         || (request.resource.data.arquivado == true && request.resource.data.arquivadoPor == uid())
-        || request.resource.data.arquivado == false;
+        || (request.resource.data.arquivado == false && request.resource.data.get('arquivadoPor', null) == null);
     }
     function donoNaoMuda() { return request.resource.data.corretorUid == resource.data.corretorUid; }
 
@@ -57,7 +57,11 @@ service cloud.firestore {
     // Auditoria: só inserção (ninguém edita nem apaga), leitura só admin. Não guarda dado pessoal do cliente.
     match /auditoria/{id} {
       allow read: if isAdmin();
-      allow create: if isCorretor() && request.resource.data.uid == uid()
+      // Equipe e admin registram qualquer ação. Corretor parceiro só registra o que faz nos próprios itens
+      // (cancelar reserva, excluir compromisso/pré-cadastro); nunca arquivar/excluir lead, estorno etc.
+      allow create: if (isEquipe() || (isCorretor() && request.resource.data.acao in ['cancelamento', 'exclusao']
+          && request.resource.data.colecao in ['reservas', 'agenda', 'precadastros', 'lotes']))
+        && request.resource.data.uid == uid()
         && request.resource.data.keys().hasOnly(['acao', 'colecao', 'docId', 'uid', 'nome', 'em', 'antes', 'motivo', 'protocolo'])
         && request.resource.data.keys().hasAll(['acao', 'colecao', 'docId', 'uid', 'em'])
         && request.resource.data.acao in ['arquivar', 'restaurar', 'exclusao', 'exclusao_definitiva', 'anonimizacao',

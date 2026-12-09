@@ -177,6 +177,12 @@ test('arquivar lead: equipe e admin arquivam e restauram; corretor parceiro não
   await assertFails(updateDoc(doc(db('pend'), 'leads', 'ld1'), arq('pend')));
 });
 
+test('restaurar lead: não deixa arquivadoPor de outra pessoa no registro', async () => {
+  await assertFails(updateDoc(doc(db('eq'), 'leads', 'lda'), { arquivado: false, arquivadoPor: 'adm' }));
+  await assertFails(updateDoc(doc(db('eq'), 'leads', 'lda'), { arquivado: false, arquivadoPor: 'eq' }));
+  await assertSucceeds(updateDoc(doc(db('eq'), 'leads', 'lda'), { arquivado: false, arquivadoPor: null, arquivadoEm: null, arquivadoMotivo: null }));
+});
+
 test('arquivar lead: equipe não arquivar em nome de outro usuário', async () => {
   await assertFails(updateDoc(doc(db('eq'), 'leads', 'ld1'), arq('adm')));
   await assertFails(updateDoc(doc(db('eq'), 'leads', 'ld1'), { arquivadoPor: 'adm' }));
@@ -191,7 +197,14 @@ test('exclusão definitiva de lead: só admin e só se já arquivado', async () 
 
 test('auditoria: equipe/corretor registram só em nome próprio; só admin lê; ninguém edita nem apaga', async () => {
   await assertSucceeds(addDoc(collection(db('eq'), 'auditoria'), aud('eq')));
+  // corretor parceiro: só o que faz nos próprios itens; nunca ações de CRM/admin
   await assertSucceeds(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1', { acao: 'cancelamento', colecao: 'reservas' })));
+  await assertSucceeds(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1', { acao: 'exclusao', colecao: 'agenda' })));
+  await assertFails(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1')));
+  await assertFails(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1', { acao: 'exclusao_definitiva' })));
+  await assertFails(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1', { acao: 'estorno', colecao: 'vendas' })));
+  await assertFails(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1', { acao: 'exclusao', colecao: 'leads' })));
+  await assertFails(addDoc(collection(db('pend'), 'auditoria'), aud('pend', { acao: 'exclusao', colecao: 'agenda' })));
   await assertFails(addDoc(collection(db('eq'), 'auditoria'), aud('adm')));
   await assertFails(addDoc(collection(db('pend'), 'auditoria'), aud('pend')));
   await assertFails(addDoc(collection(db(), 'auditoria'), aud('x')));
