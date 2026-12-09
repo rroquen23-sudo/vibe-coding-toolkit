@@ -60,7 +60,7 @@ service cloud.firestore {
       // Equipe e admin registram qualquer ação. Corretor parceiro só registra o que faz nos próprios itens
       // (cancelar reserva, excluir compromisso/pré-cadastro); nunca arquivar/excluir lead, estorno etc.
       allow create: if (isEquipe() || (isCorretor() && request.resource.data.acao in ['cancelamento', 'exclusao']
-          && request.resource.data.colecao in ['reservas', 'agenda', 'precadastros', 'lotes']))
+          && request.resource.data.colecao in ['reservas', 'agenda', 'precadastros']))
         && request.resource.data.uid == uid()
         && request.resource.data.keys().hasOnly(['acao', 'colecao', 'docId', 'uid', 'nome', 'em', 'antes', 'motivo', 'protocolo'])
         && request.resource.data.keys().hasAll(['acao', 'colecao', 'docId', 'uid', 'em'])

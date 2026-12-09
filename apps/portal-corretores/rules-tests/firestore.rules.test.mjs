@@ -204,6 +204,7 @@ test('auditoria: equipe/corretor registram só em nome próprio; só admin lê; 
   await assertFails(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1', { acao: 'exclusao_definitiva' })));
   await assertFails(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1', { acao: 'estorno', colecao: 'vendas' })));
   await assertFails(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1', { acao: 'exclusao', colecao: 'leads' })));
+  await assertFails(addDoc(collection(db('cor1'), 'auditoria'), aud('cor1', { acao: 'exclusao', colecao: 'lotes' })));
   await assertFails(addDoc(collection(db('pend'), 'auditoria'), aud('pend', { acao: 'exclusao', colecao: 'agenda' })));
   await assertFails(addDoc(collection(db('eq'), 'auditoria'), aud('adm')));
   await assertFails(addDoc(collection(db('pend'), 'auditoria'), aud('pend')));
