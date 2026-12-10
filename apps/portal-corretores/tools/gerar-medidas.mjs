@@ -42,7 +42,7 @@ const PADRAO = { 8: [18, 450], 14: [10, 250] };
 // Quadras Q-A e Q-B (irregulares, voltadas à Rua Projetada 01): leitura direta; frente = topo, fundo = base.
 const IRREGULARES = [
   ['A', 3, 15.00, 15.00, 24.34, 24.35, 365.28], ['A', 2, 15.00, 15.00, 24.32, 24.33, 364.80],
-  ['A', 1, 13.83, 15.00, 21.86, 22.00, 328.87, 'Base em duas medidas (13,83 + 15,00).'],
+  ['A', 1, 15.00, 15.00, 21.86, 22.00, 328.87, 'Reconferido: o 13,83 da planta é a distância da Área Verde 05 até o lote, não a base. Lote = 15 x 21,86/22,00.'],
   ['B', 1, 27.48, 32.54, 27.23, 27.00, 805.18], ['B', 2, 32.54, 36.32, 20.35, 20.00, 688.56], ['B', 3, 36.32, 40.10, 20.36, 20.00, 764.39]
 ];
 
@@ -74,7 +74,7 @@ export function validar(lotes, tol = 0.003) {
     const soma = r2(ls.reduce((s, l) => s + l.areaPlanta, 0));
     if (ls.length !== n || Math.abs(soma - total) > 0.05) {
       quadraRuim.add(q);
-      for (const l of ls) revisar.push({ quadra: q, lote: l.lote, motivo: `soma dos lotes (${soma}) ≠ tabela da quadra (${total}), ${ls.length}/${n} lotes` });
+      for (const l of ls) revisar.push({ quadra: q, lote: l.lote, motivo: `soma dos lotes (${soma}) ≠ tabela da quadra (${total}), ${ls.length}/${n} lotes${q === 'A' ? '; cada lote fecha com a própria área impressa, então a diferença (256,69 m²) está fora dos 3 lotes desenhados: falta matrícula/memorial da Q-A' : ''}` });
     }
   }
   for (const l of lotes) {

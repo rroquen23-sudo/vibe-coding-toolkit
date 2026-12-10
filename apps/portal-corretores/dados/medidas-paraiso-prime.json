@@ -7,14 +7,14 @@
   {
    "quadra": "A",
    "lote": 1,
-   "frente": 13.83,
+   "frente": 15,
    "fundo": 15,
    "latEsq": 21.86,
    "latDir": 22,
    "areaPlanta": 328.87,
-   "obs": "Base em duas medidas (13,83 + 15,00).",
+   "obs": "Reconferido: o 13,83 da planta é a distância da Área Verde 05 até o lote, não a base. Lote = 15 x 21,86/22,00.",
    "revisar": true,
-   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes; cada lote fecha com a própria área impressa, então a diferença (256,69 m²) está fora dos 3 lotes desenhados: falta matrícula/memorial da Q-A"
   },
   {
    "quadra": "A",
@@ -25,7 +25,7 @@
    "latDir": 24.33,
    "areaPlanta": 364.8,
    "revisar": true,
-   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes; cada lote fecha com a própria área impressa, então a diferença (256,69 m²) está fora dos 3 lotes desenhados: falta matrícula/memorial da Q-A"
   },
   {
    "quadra": "A",
@@ -36,7 +36,7 @@
    "latDir": 24.35,
    "areaPlanta": 365.28,
    "revisar": true,
-   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes; cada lote fecha com a própria área impressa, então a diferença (256,69 m²) está fora dos 3 lotes desenhados: falta matrícula/memorial da Q-A"
   },
   {
    "quadra": "A1",
@@ -4117,17 +4117,17 @@
   {
    "quadra": "A",
    "lote": 1,
-   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes; cada lote fecha com a própria área impressa, então a diferença (256,69 m²) está fora dos 3 lotes desenhados: falta matrícula/memorial da Q-A"
   },
   {
    "quadra": "A",
    "lote": 2,
-   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes; cada lote fecha com a própria área impressa, então a diferença (256,69 m²) está fora dos 3 lotes desenhados: falta matrícula/memorial da Q-A"
   },
   {
    "quadra": "A",
    "lote": 3,
-   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes"
+   "motivo": "soma dos lotes (1058.95) ≠ tabela da quadra (1315.64), 3/3 lotes; cada lote fecha com a própria área impressa, então a diferença (256,69 m²) está fora dos 3 lotes desenhados: falta matrícula/memorial da Q-A"
   },
   {
    "quadra": "B",
