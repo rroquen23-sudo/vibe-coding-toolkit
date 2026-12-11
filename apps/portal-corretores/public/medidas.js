@@ -1,4 +1,4 @@
-// Metragem descritiva do lote: "450 m² (25x18m)". Sem medidas cadastradas, mostra só a área (nunca inventa).
+// Metragem descritiva do lote: "450 m² (25x18m)"; lados diferentes entram pela média ("493,11 m² (25x19,73m)"). Sem medidas cadastradas, mostra só a área (nunca inventa).
 export const NOTA_MEDIDAS = 'Medidas conforme planta geral aprovada; prevalecem as da matrícula/memorial descritivo.';
 
 const med = (v) => {
@@ -13,14 +13,12 @@ const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
 export const temMedidas = (l) => [l?.frente, l?.fundo, l?.latEsq, l?.latDir].every(ok);
 
-// Só os lados: "25x18m", "25m de frente e fundo · laterais 19,70m e 19,75m" ou "frente 27,48m · fundo 32,54m · laterais 27,23m e 27m".
+// Só os lados, sempre "FxPm": frente x profundidade. Se os lados opostos diferem, usa a média deles (2 casas).
 export function ladosDescritivos(l) {
   if (!temMedidas(l)) return '';
-  const iguaisFF = Math.abs(l.frente - l.fundo) < 0.005;
-  const iguaisLL = Math.abs(l.latEsq - l.latDir) < 0.005;
-  if (iguaisFF && iguaisLL) return `${med(l.frente)}x${med(l.latEsq)}m`;
-  if (iguaisFF) return `${med(l.frente)}m de frente e fundo · laterais ${med(l.latEsq)}m e ${med(l.latDir)}m`;
-  return `frente ${med(l.frente)}m · fundo ${med(l.fundo)}m · laterais ${med(l.latEsq)}m e ${med(l.latDir)}m`;
+  const frente = (l.frente + l.fundo) / 2;
+  const prof = (l.latEsq + l.latDir) / 2;
+  return `${med(Math.round(frente * 100) / 100)}x${med(Math.round(prof * 100) / 100)}m`;
 }
 
 export function areaDescritiva(l) {

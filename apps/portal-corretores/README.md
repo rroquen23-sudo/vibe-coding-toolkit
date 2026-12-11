@@ -99,7 +99,7 @@ O importador (`tools/importar-tabela.mjs`) usa conta de serviço e não passa pe
 
 ## Metragem descritiva dos lotes
 
-- Exibida como `450 m² (25x18m)` na tabela, cartão, modal do lote, simulação, texto e imagem da proposta. Sem medidas cadastradas, mostra só a área (nunca inventa). Nota jurídica na proposta/modal: "Medidas conforme planta geral aprovada; prevalecem as da matrícula/memorial descritivo."
+- Exibida como `450 m² (25x18m)` (lados diferentes: média, ex.: `493,11 m² (25x19,73m)`) na tabela, cartão, modal do lote, simulação, texto e imagem da proposta. Sem medidas cadastradas, mostra só a área (nunca inventa). Nota jurídica na proposta/modal: "Medidas conforme planta geral aprovada; prevalecem as da matrícula/memorial descritivo."
 - Fonte: `dados/medidas-paraiso-prime.json`, gerado por `node tools/gerar-medidas.mjs` a partir da leitura da planta geral (410 lotes). A soma das áreas de cada quadra é conferida com a tabela da planta, e cada lote por lados × área (tolerância 0,3%). Lotes que não fecham ficam com `revisar: true` e **não são gravados**.
 - Gravação: `tools/aplicar-medidas.mjs` (simulação na PR, real no merge para `main` quando o JSON muda). Só escreve `frente/fundo/latEsq/latDir` (e a `area`, apenas quando o cadastro está com área zero), só em lotes validados cuja área cadastrada confere com a planta (1%); não toca preço, status nem reserva.
 - Ajuste manual: admin edita as 4 medidas em "Editar lote" (vazio = sem medida).

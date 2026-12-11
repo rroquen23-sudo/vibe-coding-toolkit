@@ -9,11 +9,11 @@ test('retangular: lados entre parênteses ao lado da área', () => {
 });
 test('laterais diferentes usam vírgula decimal', () => {
   assert.equal(areaDescritiva({ area: 493.11, frente: 25, fundo: 25, latEsq: 19.7, latDir: 19.75 }),
-    '493,11 m² (25m de frente e fundo · laterais 19,70m e 19,75m)');
+    '493,11 m² (25x19,73m)');
 });
-test('irregular lista todos os lados', () => {
-  assert.equal(ladosDescritivos({ frente: 27.48, fundo: 32.54, latEsq: 27.23, latDir: 27 }),
-    'frente 27,48m · fundo 32,54m · laterais 27,23m e 27m');
+test('lados diferentes usam a média, sempre no formato FxPm', () => {
+  assert.equal(ladosDescritivos({ frente: 15, fundo: 15, latEsq: 21.86, latDir: 22 }), '15x21,93m');
+  assert.equal(ladosDescritivos({ frente: 27.48, fundo: 32.54, latEsq: 27.23, latDir: 27 }), '30,01x27,12m');
 });
 test('sem medidas (ou incompletas) mostra só a área, sem inventar', () => {
   assert.equal(areaDescritiva({ area: 450 }), '450 m²');
