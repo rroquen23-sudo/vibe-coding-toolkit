@@ -6,7 +6,10 @@ export const ROTULO_STATUS = {
   novo: 'Novo', em_atendimento: 'Em atendimento', visita_agendada: 'Visita agendada', visitou: 'Visitou',
   proposta: 'Proposta', aguardando_sinal: 'Aguardando sinal', convertido: 'Vendido', perdido: 'Perdido'
 };
-export const ORIGENS = ['Tráfego pago', 'Instagram', 'Indicação', 'Orgânico', 'Site', 'Outros'];
+export const ORIGENS = ['Instagram (orgânico)', 'Instagram (tráfego pago)', 'OLX', 'Indicação', 'Site', 'Outros'];
+// Valores antigos (leads já cadastrados e planilhas): Instagram e Orgânico eram a mesma origem; Tráfego pago era o do Instagram.
+const ORIGENS_ANTIGAS = ['Tráfego pago', 'Instagram', 'Indicação', 'Orgânico', 'Site', 'Outros'];
+const MAPA_ORIGEM_ANTIGA = { instagram: 'Instagram (orgânico)', organico: 'Instagram (orgânico)', trafego_pago: 'Instagram (tráfego pago)' };
 export const PERFIS = ['Lazer', 'Investimento', 'Moradia', 'Sem info'];
 export const TEMPERATURAS = ['Fria', 'Morna', 'Quente'];
 export const SCORE_QUALIFICADO = 7;
@@ -17,6 +20,15 @@ export const CRM_PADRAO = {
   interesses: [], corretoresExtras: [], diasParaPerdido: 20
 };
 export const slug = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+// Converte um valor antigo de origem para o atual; valores novos ou desconhecidos passam sem mudar.
+export const origemAtual = (v) => MAPA_ORIGEM_ANTIGA[slug(v ?? '')] || String(v ?? '').trim();
+function origensConfig(lista) {
+  if (!(Array.isArray(lista) && lista.length)) return CRM_PADRAO.origens;
+  const l = lista.map((x) => String(x).trim()).filter(Boolean);
+  if (!l.length) return CRM_PADRAO.origens;
+  if (l.length === ORIGENS_ANTIGAS.length && l.every((x, i) => x === ORIGENS_ANTIGAS[i])) return ORIGENS; // lista padrão antiga: troca pela nova (com OLX)
+  return [...new Set(l.map(origemAtual))];
+}
 const listaTexto = (v, padrao) => (Array.isArray(v) && v.length ? v.map((x) => String(x).trim()).filter(Boolean) : padrao);
 
 export function configCRM(doc = {}) {
@@ -29,7 +41,7 @@ export function configCRM(doc = {}) {
   return {
     funil,
     temperaturas: listaTexto(doc.temperaturas, CRM_PADRAO.temperaturas),
-    origens: listaTexto(doc.origens, CRM_PADRAO.origens),
+    origens: origensConfig(doc.origens),
     perfis: listaTexto(doc.perfis, CRM_PADRAO.perfis),
     interesses: listaTexto(doc.interesses, []),
     corretoresExtras: listaTexto(doc.corretoresExtras, []),
@@ -83,7 +95,7 @@ const STATUS_PLANILHA = {
   'AGUARDANDO SINAL': 'aguardando_sinal', VENDIDO: 'convertido', CONVERTIDO: 'convertido', FECHADO: 'convertido', PERDIDO: 'perdido'
 };
 const EMP_PLANILHA = { 'AGUAS DO VALE': 'aguas-do-vale', 'PARAISO PRIME': 'paraiso-prime', 'ALUGUEIS': 'alugueis-imoveis', 'IMOVEIS': 'alugueis-imoveis' };
-const ORIGEM_PLANILHA = { 'TRAFEGO PAGO': 'Tráfego pago', INSTAGRAM: 'Instagram', INDICACAO: 'Indicação', ORGANICO: 'Orgânico', SITE: 'Site' };
+const ORIGEM_PLANILHA = { 'TRAFEGO PAGO': 'Instagram (tráfego pago)', INSTAGRAM: 'Instagram (orgânico)', INDICACAO: 'Indicação', ORGANICO: 'Instagram (orgânico)', OLX: 'OLX', SITE: 'Site' };
 const TEMP_PLANILHA = { FRIA: 'Fria', FRIO: 'Fria', MORNA: 'Morna', MORNO: 'Morna', QUENTE: 'Quente' };
 const titulo = (s) => (s ? s.charAt(0) + s.slice(1).toLowerCase() : '');
 

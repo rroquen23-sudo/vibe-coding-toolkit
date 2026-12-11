@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lerTSV, lerPlanilhaCRM, painelTrafego, qualificado, diasSemContato, chegouEm, statusEfetivo, configCRM, rotuloStatus } from './public/crm.js';
+import { origemAtual, ORIGENS, lerTSV, lerPlanilhaCRM, painelTrafego, qualificado, diasSemContato, chegouEm, statusEfetivo, configCRM, rotuloStatus } from './public/crm.js';
 
 const cab = ['ID', 'DATA DE ULTIMO CONTATO', 'NOME DO CLIENTE', '"INTERESSE \n(LOTE / QUADRA)"', 'TELEFONE', 'EMPREENDIMENTO', 'VALOR PROPOSTO',
   'ORIGEM', 'PERFIL', 'ESTADO/STATUS', 'MOTIVO DE NAO FECHAMENTO', 'DIAS SEM CONTATO', 'PAGAMENTO / PRAZO', 'TEMPERATURA', 'SCORE',
@@ -22,10 +22,10 @@ test('planilha CRM vira leads do portal, ignorando linhas vazias', () => {
   const [a, b] = ls;
   assert.deepEqual({ id: a.crmId, emp: a.emp, tel: a.telefone, valor: a.valorProposto, origem: a.origem, perfil: a.perfil, status: a.status,
     temp: a.temperatura, corretor: a.corretorNome, trafego: a.idTrafego, data: a.dataUltimoContato },
-  { id: '1', emp: 'aguas-do-vale', tel: '5581999990001', valor: 55000, origem: 'Instagram', perfil: 'Lazer', status: 'visitou',
+  { id: '1', emp: 'aguas-do-vale', tel: '5581999990001', valor: 55000, origem: 'Instagram (orgânico)', perfil: 'Lazer', status: 'visitou',
     temp: 'Quente', corretor: 'Jam', trafego: 'AD-07', data: '2026-10-09' });
   assert.equal(a.motivo, 'Indecisão entre\nempreendimentos');
-  assert.deepEqual([b.emp, b.origem, b.perfil, b.status, b.score], ['paraiso-prime', 'Tráfego pago', 'Sem info', 'aguardando_sinal', 8]);
+  assert.deepEqual([b.emp, b.origem, b.perfil, b.status, b.score], ['paraiso-prime', 'Instagram (tráfego pago)', 'Sem info', 'aguardando_sinal', 8]);
 });
 
 test('qualificado = quente ou score alto; funil e dias sem contato', () => {
@@ -69,4 +69,20 @@ test('listas personalizadas: funil com etapas novas, Vendido e Perdido sempre no
   assert.deepEqual(c.origens, ['Facebook']);
   assert.deepEqual(c.temperaturas, ['Fria', 'Morna', 'Quente']);
   assert.equal(c.diasParaPerdido, 20);
+});
+
+test('origens: Instagram e Orgânico viram "Instagram (orgânico)", Tráfego pago vira "Instagram (tráfego pago)", novos valores passam', () => {
+  assert.equal(origemAtual('Instagram'), 'Instagram (orgânico)');
+  assert.equal(origemAtual('Orgânico'), 'Instagram (orgânico)');
+  assert.equal(origemAtual(' Tráfego pago '), 'Instagram (tráfego pago)');
+  assert.equal(origemAtual('Instagram (orgânico)'), 'Instagram (orgânico)');
+  assert.equal(origemAtual('OLX'), 'OLX');
+  assert.equal(origemAtual('Indicação'), 'Indicação');
+  assert.equal(origemAtual(undefined), '');
+  assert.ok(ORIGENS.includes('OLX') && ORIGENS.length === 6);
+});
+test('config salva com a lista antiga de origens passa a usar a nova (com OLX); lista personalizada só tem os valores antigos mapeados', () => {
+  const antiga = ['Tráfego pago', 'Instagram', 'Indicação', 'Orgânico', 'Site', 'Outros'];
+  assert.deepEqual(configCRM({ origens: antiga }).origens, ORIGENS);
+  assert.deepEqual(configCRM({ origens: ['Instagram', 'Orgânico', 'Facebook'] }).origens, ['Instagram (orgânico)', 'Facebook']);
 });
