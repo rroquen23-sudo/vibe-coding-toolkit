@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { areaDescritiva, ladosDescritivos, temMedidas } from './public/medidas.js';
+import { areaDescritiva, ladosDescritivos, temMedidas, irregular } from './public/medidas.js';
 import { gerar, validar, TABELA } from './tools/gerar-medidas.mjs';
 
 test('retangular: lados entre parênteses ao lado da área', () => {
@@ -13,7 +13,12 @@ test('laterais diferentes usam vírgula decimal', () => {
 });
 test('lados diferentes usam a média, sempre no formato FxPm', () => {
   assert.equal(ladosDescritivos({ frente: 15, fundo: 15, latEsq: 21.86, latDir: 22 }), '15x21,93m');
-  assert.equal(ladosDescritivos({ frente: 27.48, fundo: 32.54, latEsq: 27.23, latDir: 27 }), '30,01x27,12m');
+  assert.equal(ladosDescritivos({ frente: 25, fundo: 25, latEsq: 19.7, latDir: 19.75 }), '25x19,73m');
+});
+test('acima de 3% entre lados opostos o lote é irregular e mostra os 4 lados', () => {
+  assert.equal(ladosDescritivos({ frente: 27.48, fundo: 32.54, latEsq: 27.23, latDir: 27 }), 'irregular: 27,48 / 32,54 / 27,23 / 27m');
+  assert.equal(areaDescritiva({ area: 593.72, frente: 25, fundo: 25, latEsq: 24.2, latDir: 23.3 }), '593,72 m² (irregular: 25 / 25 / 24,20 / 23,30m)');
+  assert.equal(irregular({ frente: 25, fundo: 25, latEsq: 24, latDir: 24.7 }), false); // 2,8%
 });
 test('sem medidas (ou incompletas) mostra só a área, sem inventar', () => {
   assert.equal(areaDescritiva({ area: 450 }), '450 m²');
