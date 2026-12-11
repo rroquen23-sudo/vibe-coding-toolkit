@@ -90,6 +90,30 @@ O código já está pronto e fica **desligado** até a chave ser preenchida. Pas
 
 O importador (`tools/importar-tabela.mjs`) usa conta de serviço e não passa pelo App Check.
 
+## Editar, arquivar e excluir (matriz CRUD)
+
+Toda ação destrutiva abre o mesmo modal de confirmação (com motivo) e grava um registro na coleção `auditoria` (só inserção; só o admin lê; sem dado pessoal do cliente). Ver o log: aba **Admin > Backup e auditoria**.
+
+| Entidade | Criar | Editar | Arquivar / cancelar | Excluir definitivo |
+|---|---|---|---|---|
+| Lead / cliente (CRM) | equipe, admin | equipe (campos comuns), admin (todos, inclusive corretor, origem, tráfego) | equipe, admin: **Arquivar**; **Ver arquivados** > Restaurar | admin, só de lead arquivado, pedindo nome do cliente e protocolo (LGPD). Venda concluída é **anonimizada**, não apagada |
+| Etapas, temperaturas, origens, perfis, interesses | admin | admin; renomear etapa com `Nome atual => Novo nome` | etapa com clientes não pode ser removida; valor removido continua visível nos clientes como "(fora da lista)" | n/a |
+| Usuários | cadastro próprio | admin: nome, telefone, CRECI, papel | admin: **Desativar** (reversível) | admin: **Excluir** cadastro |
+| Lotes | importação | admin: área, preço, situação (por lote ou importação) | n/a | admin: **Excluir lote** (só disponível) |
+| Reservas | corretor | n/a | dono ou admin: **Cancelar** (admin com motivo) | n/a |
+| Vendas | corretor (ficha) | admin: aprova ou recusa | admin: **Estornar** (lote volta a Disponível) | n/a (guarda legal) |
+| Agenda | corretor | dono ou admin | n/a | dono ou admin |
+| Pré-cadastros | corretor | dono ou admin | n/a | dono ou admin |
+
+Limites conhecidos (aceitos por ora):
+- **Vendas concluídas:** o lead é anonimizado, mas `vendas/{id}` mantém nome e CPF do cliente (guarda fiscal/contratual). **Pendente: confirmação jurídica** do prazo de guarda e do que pode ser anonimizado, antes da primeira exclusão real de cliente com venda.
+- **Trava de etapa do funil em uso:** vale só na interface; uma gravação direta de `config/crm` pelo console (só admin consegue) não é bloqueada.
+- **Auditoria:** equipe e admin registram qualquer ação; corretor parceiro só registra cancelar reserva e excluir os próprios compromissos/pré-cadastros (as regras recusam o resto).
+
+Testes da interface (Chromium, Firebase falso em memória, sem erro de console): admin (arquivar, restaurar, excluir definitivo com digitação, anonimizar, usuários, lote, estorno, backup, auditoria, funil), equipe (arquiva e restaura, não vê Admin, "Ver sem corretor" nem exclusão definitiva) e corretor parceiro (não vê CRM nem Admin; edita e exclui agenda e pré-cadastro pelo modal padrão). As regras são testadas à parte no emulador (`rules-tests`).
+
+Backup: **Admin > Backup e auditoria > Baixar backup (JSON)** gera um arquivo com todas as coleções e as contagens por coleção. O arquivo tem dados pessoais: guarde em local restrito, fora do repositório (`backup-portal-*.json` está no `.gitignore`).
+
 ## Privacidade (LGPD)
 
 - `users` (e-mail, telefone, CRECI): só o titular e o admin leem.
