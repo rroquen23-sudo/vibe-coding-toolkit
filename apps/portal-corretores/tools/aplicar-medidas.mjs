@@ -1,5 +1,5 @@
 // Grava as medidas descritivas (frente, fundo, latEsq, latDir) nos lotes do Paraíso Prime.
-// Só grava lotes validados (revisar=false) cuja área cadastrada confere com a da planta (tolerância 1%).
+// Só grava lotes validados (revisar=false) cuja área cadastrada confere com a da planta (tolerância 1%); se a área cadastrada é zero, grava também a área da planta.
 // Nunca toca em preço, status ou reserva. Uso: FIREBASE_SA='<json>' node tools/aplicar-medidas.mjs [--simular]
 // O log mostra só quantidades e identificadores de lote (nunca preços ou dados de cliente).
 import { readFileSync } from 'node:fs';
@@ -41,17 +41,21 @@ const atuais = new Map(resp.filter((x) => x.document).map(({ document: d }) => [
   `${texto(d.fields.quadra).toUpperCase()}-${parseInt(texto(d.fields.lote), 10)}`, { id: d.name.split('/').pop(), area: valor(d.fields.area) }
 ]));
 
+let semArea = 0;
 const ops = [], divergentes = [], semLote = [], pulados = [];
 for (const m of medidas.lotes) {
   const chave = `${m.quadra}-${m.lote}`;
   if (m.revisar) { pulados.push(chave); continue; }
   const a = atuais.get(chave);
   if (!a) { semLote.push(chave); continue; }
+  const medidasLote = { frente: m.frente, fundo: m.fundo, latEsq: m.latEsq, latDir: m.latDir };
+  if (!(a.area > 0)) { ops.push([a.id, { ...medidasLote, area: m.areaPlanta }]); semArea++; continue; } // cadastro sem área: usa a da planta
   if (!(Math.abs(a.area - m.areaPlanta) / m.areaPlanta <= 0.01)) { divergentes.push(`${chave} (cadastro ${a.area} x planta ${m.areaPlanta})`); continue; }
-  ops.push([a.id, { frente: m.frente, fundo: m.fundo, latEsq: m.latEsq, latDir: m.latDir }]);
+  ops.push([a.id, medidasLote]);
 }
 console.log(`Medidas: ${medidas.lotes.length} lidas da planta, ${atuais.size} lotes no portal.`);
 console.log(`${simular ? 'Previsto' : 'Gravado'}: ${ops.length} lotes. Em revisão (não gravados): ${pulados.length} [${pulados.join(', ')}].`);
+console.log(`Lotes com área zerada no cadastro (área da planta gravada junto): ${semArea}.`);
 console.log(`Área do cadastro diverge da planta (não gravados): ${divergentes.length}${divergentes.length ? ` -> ${divergentes.join('; ')}` : ''}.`);
 console.log(`Sem lote correspondente no portal: ${semLote.length}.`);
 if (simular) process.exit(0);
