@@ -46,6 +46,8 @@ const IRREGULARES = [
   ['B', 1, 27.48, 32.54, 27.23, 27.00, 805.18], ['B', 2, 32.54, 36.32, 20.35, 20.00, 688.56], ['B', 3, 36.32, 40.10, 20.36, 20.00, 764.39]
 ];
 
+// Avisos internos (nunca exibidos ao cliente nem gravados no banco): só no JSON e no README.
+export const AVISOS_INTERNOS = { A: 'Q-A: divergência de 256,69 m² entre a soma dos 3 lotes (1.058,95) e a tabela da quadra (1.315,64); conferir com matrícula/memorial. Cada lote fecha com a própria área impressa; Roque decidiu gravar as medidas dos lotes (11/12).' };
 const r2 = (n) => Math.round(n * 100) / 100;
 export function gerar() {
   const lotes = [];
@@ -72,6 +74,7 @@ export function validar(lotes, tol = 0.003) {
   for (const [q, [total, n]] of Object.entries(TABELA)) {
     const ls = porQuadra[q] || [];
     const soma = r2(ls.reduce((s, l) => s + l.areaPlanta, 0));
+    if (q === 'A' && ls.length === n) continue; // divergência conhecida, aceita pelo Roque em 11/12 (ver AVISOS_INTERNOS)
     if (ls.length !== n || Math.abs(soma - total) > 0.05) {
       quadraRuim.add(q);
       for (const l of ls) revisar.push({ quadra: q, lote: l.lote, motivo: `soma dos lotes (${soma}) ≠ tabela da quadra (${total}), ${ls.length}/${n} lotes${q === 'A' ? '; cada lote fecha com a própria área impressa, então a diferença (256,69 m²) está fora dos 3 lotes desenhados: falta matrícula/memorial da Q-A' : ''}` });
@@ -97,7 +100,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     aviso: 'Medidas descritivas: prevalecem as da matrícula/memorial descritivo.',
     lotes: lotes.map((l) => {
       const x = revisar.find((r) => r.quadra === l.quadra && r.lote === l.lote);
-      return x ? { ...l, revisar: true, motivo: x.motivo } : { ...l, revisar: false };
+      return x ? { ...l, revisar: true, motivo: x.motivo } : { ...l, revisar: false, ...(AVISOS_INTERNOS[l.quadra] ? { avisoInterno: AVISOS_INTERNOS[l.quadra] } : {}) };
     }),
     revisar
   };

@@ -17,9 +17,9 @@ Medidas lidas da planta geral (cotas impressas) x área impressa no próprio lot
 | Q-D1 L1 | 25 | 24,2 / 23,3 | 593,72 | 593,75 | 0,01% | ok |
 | Q-D6 L8 | 25 | 24,58 / 24,43 | 612,63 | 612,63 | 0,00% | ok |
 | Q-D8 L8 | 25 | 24,55 / 24,7 | 612,63 | 615,63 | 0,49% | REVISAR: lados dão 615.63 m², planta diz 612.63 (0.49%) |
-| Q-A L1 | 15 | 21,86 / 22 | 328,87 | 328,95 | 0,02% | REVISAR (quadra): soma 1058,95 ≠ 1315,64 |
-| Q-A L2 | 15 | 24,32 / 24,33 | 364,8 | 364,88 | 0,02% | REVISAR (quadra): soma 1058,95 ≠ 1315,64 |
-| Q-A L3 | 15 | 24,34 / 24,35 | 365,28 | 365,17 | 0,03% | REVISAR (quadra): soma 1058,95 ≠ 1315,64 |
+| Q-A L1 | 15 | 21,86 / 22 | 328,87 | 328,95 | 0,02% | ok, aviso interno: quadra soma 1058,95 ≠ 1315,64 (aceito pelo Roque em 11/12) |
+| Q-A L2 | 15 | 24,32 / 24,33 | 364,8 | 364,88 | 0,02% | ok, aviso interno: quadra soma 1058,95 ≠ 1315,64 (aceito pelo Roque em 11/12) |
+| Q-A L3 | 15 | 24,34 / 24,35 | 365,28 | 365,17 | 0,03% | ok, aviso interno: quadra soma 1058,95 ≠ 1315,64 (aceito pelo Roque em 11/12) |
 | Q-B L1 | 27,48 / 32,54 | 27,23 / 27 | 805,18 | 813,72 | 1,06% | REVISAR: formato irregular (frente 27.48 ≠ fundo 32.54); área só confere com memorial |
 | Q-B L2 | 32,54 / 36,32 | 20,35 / 20 | 688,56 | 694,63 | 0,88% | REVISAR: formato irregular (frente 32.54 ≠ fundo 36.32); área só confere com memorial |
 | Q-B L3 | 36,32 / 40,1 | 20,36 / 20 | 764,39 | 771,08 | 0,87% | REVISAR: formato irregular (frente 36.32 ≠ fundo 40.1); área só confere com memorial |
