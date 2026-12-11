@@ -9,6 +9,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js';
 import { firebaseConfig } from './firebase-config.js';
+import { areaDescritiva, temMedidas, NOTA_MEDIDAS } from './medidas.js';
 import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLote } from './regras.js';
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
 import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
@@ -322,7 +323,7 @@ VIEWS.lotes = (v) => {
       : S.visao === 'cartoes' ? `<div class="lotes">${ls.map((l) => cardLote(l, c, S.user.uid)).join('')}</div>`
         : `<div class="tab-wrap"><table><tr><th>Quadra</th><th>Lote</th><th>Área m²</th><th>Preço</th><th>Situação</th></tr>
       ${ls.map((l) => { const [cls, txt] = situacaoLote(l, S.user.uid); return `<tr data-id="${l.id}" style="cursor:pointer">
-        <td>${esc(l.quadra)}</td><td>${esc(l.lote)}</td><td>${esc(l.area)}</td><td>${precoTxt(l.preco)}</td>
+        <td>${esc(l.quadra)}</td><td>${esc(l.lote)}</td><td>${esc(areaDescritiva(l).replace(/ m²/, ''))}</td><td>${precoTxt(l.preco)}</td>
         <td><span class="sitl ${cls}">${txt}</span>${isAdmin() && l.reservaNome ? `<div class="mut">${esc(l.reservaNome)}</div>` : ''}</td></tr>`; }).join('')}
       </table></div>`;
     $('#lista').querySelectorAll('[data-id]').forEach((el) => (el.onclick = () => modalLote(S.lotes.find((l) => l.id === el.dataset.id))));
@@ -360,7 +361,8 @@ function modalLote(l) {
     <h2>Quadra ${esc(l.quadra)} · Lote ${esc(l.lote)}</h2>
     <p><span class="sitl ${situacaoLote(l, S.user.uid)[0]}">${situacaoLote(l, S.user.uid)[1]}</span>
       ${meu || isAdmin() ? (l.status === 'reservado' ? ` até ${dtFmt(l.reservaAte)}${isAdmin() && l.reservaNome ? ` · ${esc(l.reservaNome)}` : ''}` : '') : ''}</p>
-    <p>Área: <b>${esc(l.area)} m²</b> · Preço: <b>${precoTxt(l.preco)}</b></p>
+    <p>Área: <b>${esc(areaDescritiva(l))}</b> · Preço: <b>${precoTxt(l.preco)}</b></p>
+    ${temMedidas(l) ? `<p class="mut">${esc(NOTA_MEDIDAS)}</p>` : ''}
     <div class="linha">
       ${l.status === 'disponivel' ? '<button data-a="reservar">Reservar</button>' : ''}
       ${meu || (isAdmin() && l.status === 'reservado') ? '<button class="perigo" data-a="cancelar">Cancelar reserva</button>' : ''}
@@ -483,7 +485,7 @@ const nomePlano = (id, c) => id === 'avista' ? 'À vista' : id === 'parcelado' ?
 const pctTxt = (v) => `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 
 function textoProposta(r, l, c) {
-  const linhas = [`PROPOSTA — ${c.nome}`, `Quadra ${l.quadra} · Lote ${l.lote} · ${l.area} m²`, `Valor de tabela: ${fmtBRL(r.preco)}`];
+  const linhas = [`PROPOSTA — ${c.nome}`, `Quadra ${l.quadra} · Lote ${l.lote} · ${areaDescritiva(l)}`, `Valor de tabela: ${fmtBRL(r.preco)}`];
   if (r.desconto) linhas.push(`Condição: −${pctTxt(r.desconto)} → ${fmtBRL(r.valorFinal)}`);
   linhas.push(`Plano: ${nomePlano(r.plano, c)}`);
   if (r.plano === 'avista') linhas.push(`Pagamento único: ${fmtBRL(r.total)}`);
@@ -494,6 +496,7 @@ function textoProposta(r, l, c) {
   }
   const validade = new Date(Date.now() + num(c.validadePropostaDias || 3) * 864e5).toLocaleDateString('pt-BR');
   linhas.push(`Corretor: ${meuNome()}`, `Válida até ${validade}. Sujeita à aprovação da incorporadora.`);
+  if (temMedidas(l)) linhas.push(NOTA_MEDIDAS);
   if (c.notaReajuste) linhas.push(c.notaReajuste);
   return { texto: linhas.join('\n'), validade };
 }
@@ -517,7 +520,8 @@ async function imagemProposta(r, l, c) {
   g.font = fonte(600, 30); g.fillText(c.nome, W - 60, 160); g.textAlign = 'left';
   let y = 320;
   g.fillStyle = '#181818'; g.font = fonte(800, 52); g.fillText(`Quadra ${l.quadra} · Lote ${l.lote}`, 60, y);
-  g.fillStyle = '#585858'; g.font = fonte(400, 32); g.fillText(`${l.area} m² · valor de tabela ${fmtBRL(r.preco)}`, 60, y += 56);
+  g.fillStyle = '#585858'; g.font = fonte(400, 32); g.fillText(`${areaDescritiva(l)} · valor de tabela ${fmtBRL(r.preco)}`, 60, y += 56);
+  if (temMedidas(l)) { g.font = fonte(400, 21); g.fillText(NOTA_MEDIDAS, 60, y + 32); }
   if (r.desconto) { g.fillStyle = '#1f7a4d'; g.font = fonte(700, 34); g.fillText(`Condição especial: −${pctTxt(r.desconto)} → ${fmtBRL(r.valorFinal)}`, 60, y += 64); }
   g.fillStyle = cor; g.font = fonte(700, 36); g.fillText(nomePlano(r.plano, c), 60, y += 90);
   g.fillStyle = '#181818';
@@ -622,7 +626,7 @@ VIEWS.simulador = async (v) => {
     const financiados = planos.filter((p) => p.id.startsWith('f')).map((p) => [p, calcularSimulacao({ ...args, plano: p.id, ...entradaArgs })]);
     corpo.innerHTML = `
     <div class="card"><h2>2. Plano · Quadra ${esc(l.quadra)} · Lote ${esc(l.lote)}</h2>
-      <p class="mut">${esc(l.area)} m² · valor de tabela ${fmtBRL(l.preco)}${l.status === 'reservado' ? ' · <span class="sitl meu">Reservado para você</span>' : ''}</p>
+      <p class="mut">${esc(areaDescritiva(l))} · valor de tabela ${fmtBRL(l.preco)}${l.status === 'reservado' ? ' · <span class="sitl meu">Reservado para você</span>' : ''}</p>
       <div class="planos-sim" role="radiogroup" aria-label="Plano">
         ${planos.map((p) => `<button type="button" role="radio" aria-checked="${p.id === S.sim.plano}" class="plano-card" data-plano="${p.id}">
           <span class="pn">${esc(p.nome)}</span><span class="pv">${cabecalho(p)}</span>
@@ -1222,6 +1226,10 @@ function formEditarLote(l) {
   abrirModal(`<h2>Editar Q${esc(l.quadra)} L${esc(l.lote)}</h2>
     <form id="fe"><div class="grid">
       <label>Área m²<input name="area" inputmode="decimal" value="${esc(l.area)}"></label>
+      <label>Frente m<input name="frente" inputmode="decimal" value="${esc(l.frente ?? '')}"></label>
+      <label>Fundo m<input name="fundo" inputmode="decimal" value="${esc(l.fundo ?? '')}"></label>
+      <label>Lateral esquerda m<input name="latEsq" inputmode="decimal" value="${esc(l.latEsq ?? '')}"></label>
+      <label>Lateral direita m<input name="latDir" inputmode="decimal" value="${esc(l.latDir ?? '')}"></label>
       <label>Preço (vazio = a confirmar)<input name="preco" inputmode="decimal" value="${num(l.preco) > 0 ? esc(l.preco) : ''}"></label>
       <label>Situação<select name="status">${Object.entries(STATUS_LOTE).map(([k, n]) => `<option value="${k}" ${l.status === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     </div><button>Salvar lote</button></form>`, (d) => {
@@ -1229,6 +1237,7 @@ function formEditarLote(l) {
       e.preventDefault();
       const f = dados(e.target);
       const novo = { area: num(f.area), preco: num(f.preco), status: f.status };
+      for (const k of ['frente', 'fundo', 'latEsq', 'latDir']) novo[k] = num(f[k]) > 0 ? num(f[k]) : null; // vazio = sem medida (mostra só a área)
       if (f.status === 'disponivel') Object.assign(novo, { reservaPor: null, reservaNome: null, reservaAte: null });
       await updateDoc(doc(db, 'lotes', l.id), novo).then(() => { toast('Lote atualizado'); fecharModal(); }).catch(falha);
     };
