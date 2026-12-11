@@ -14,7 +14,7 @@ import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLo
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
 import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
 import { planosDoLote, descontoLiberado, calcularSimulacao, degrausDoPlano, entradaMinima } from './simulador.js';
-import { ORIGENS, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego, configCRM, statusEfetivo, emAndamento, perdidoPorPrazo, rotuloStatus, slug } from './crm.js';
+import { ORIGENS, origemAtual, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego, configCRM, statusEfetivo, emAndamento, perdidoPorPrazo, rotuloStatus, slug } from './crm.js';
 const LOGOS = {
   'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
   'aguas-do-vale': ['img/logo-aguas-do-vale.jpg', 'Condomínio Águas do Vale', 560, 276]
@@ -788,7 +788,7 @@ function formLead(l, corretores, ccfg) {
       <label>Perfil<select name="perfil">${optSel(ccfg.perfis, l.perfil)}</select></label>
       <label>Pagamento / prazo<input name="pagamento" value="${esc(l.pagamento)}"></label>
       <label>Último contato<input name="dataUltimoContato" type="date" value="${esc(l.dataUltimoContato || '')}"></label>
-      ${adm || novo ? `<label>Origem<select name="origem">${optSel(ccfg.origens, l.origem)}</select></label>
+      ${adm || novo ? `<label>Origem<select name="origem">${optSel(ccfg.origens, origemAtual(l.origem))}</select></label>
       <label>ID tráfego (criativo/campanha)<input name="idTrafego" value="${esc(l.idTrafego)}" placeholder="ex.: IG-REELS-12"></label>` : ''}
       ${adm ? `<label>Corretor<select name="corretor">${optSel(opcoesCorretor(corretores, ccfg), valorCorretor(l), 'Sem corretor')}</select></label>
       <label>Status repasse<input name="statusRepasse" value="${esc(l.statusRepasse)}"></label>` : ''}
@@ -798,7 +798,7 @@ function formLead(l, corretores, ccfg) {
     <div class="linha"><button name="acao" value="contato">Salvar e registrar contato hoje</button><button class="sec" name="acao" value="salvar">Só salvar</button>
       ${l.telefone ? `<a class="btn sec" href="${wa(l.telefone)}" target="_blank" rel="noopener">WhatsApp do cliente</a>` : ''}
       ${(() => { const u = corretores.find((x) => x.id === l.corretorUid); return u?.telefone && !novo ? `<a class="btn sec" target="_blank" rel="noopener" href="${wa(u.telefone)}?text=${encodeURIComponent(`Olá ${u.nome || ''}! Cliente para você — ${l.nome} · WhatsApp ${l.telefone}${l.interesse ? ` · interesse ${l.interesse}` : ''}${l.origem ? ` · origem ${l.origem}` : ''}. Me retorne o andamento, por favor.`)}">Enviar ao corretor</a>` : ''; })()}</div>
-    ${!novo && (l.origem || l.idTrafego) && !adm ? `<p class="mut">Origem: ${esc(l.origem || '—')}${l.idTrafego ? ` · ID tráfego ${esc(l.idTrafego)}` : ''}</p>` : ''}</form>`, (d) => {
+    ${!novo && (l.origem || l.idTrafego) && !adm ? `<p class="mut">Origem: ${esc(origemAtual(l.origem) || '—')}${l.idTrafego ? ` · ID tráfego ${esc(l.idTrafego)}` : ''}</p>` : ''}</form>`, (d) => {
     const form = $('#flead', d);
     let acao = 'contato';
     form.querySelectorAll('button[name=acao]').forEach((b) => (b.onclick = () => { acao = b.value; }));
@@ -887,7 +887,7 @@ VIEWS.leads = async (v) => {
       <td>${adm ? `<select class="inl" data-campo="temperatura" aria-label="Temperatura">${optSel(ccfg.temperaturas, l.temperatura)}</select>` : chipTemp(l.temperatura)}${l.score !== null && l.score !== undefined && l.score !== '' ? `<div class="mut">score ${esc(l.score)}</div>` : ''}</td>
       <td class="${d !== null && d > alerta && !['convertido'].includes(e) ? 'atraso' : ''}">${d === null ? '—' : `${d} dia${d === 1 ? '' : 's'}`}</td>
       <td>${adm ? `<select class="inl" data-campo="corretor" aria-label="Corretor">${optSel(opcoesCorretor(corretores, ccfg), valorCorretor(l), 'Sem corretor')}</select>` : esc(l.corretorNome || '—')}</td>
-      <td>${adm ? `<select class="inl" data-campo="origem" aria-label="Origem">${optSel(ccfg.origens, l.origem)}</select>` : esc(l.origem || '—')}${l.idTrafego ? `<div class="mut">${esc(l.idTrafego)}</div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8">Nenhum cliente neste filtro.</td></tr>'}
+      <td>${adm ? `<select class="inl" data-campo="origem" aria-label="Origem">${optSel(ccfg.origens, origemAtual(l.origem))}</select>` : esc(origemAtual(l.origem) || '—')}${l.idTrafego ? `<div class="mut">${esc(l.idTrafego)}</div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8">Nenhum cliente neste filtro.</td></tr>'}
     </table></div>
   </div>`;
   v.querySelectorAll('.painel-trafego').forEach((pd) => { if (pd.id !== 'crm-pers') pd.ontoggle = () => { S.abrirPainel = pd.open; }; });
@@ -1033,7 +1033,7 @@ VIEWS.admin = async (v) => {
   </div>
   <div class="card"><h2>Distribuir lead (rodízio)</h2><form id="fl"><div class="grid">
     <label>Nome<input name="nome" required></label><label>WhatsApp<input name="telefone" required></label>
-    <label>Origem<select name="origem">${optSel(ORIGENS, 'Tráfego pago')}</select></label><label>ID tráfego<input name="idTrafego" placeholder="ex.: IG-REELS-12"></label>
+    <label>Origem<select name="origem">${optSel(ORIGENS, 'Instagram (tráfego pago)')}</select></label><label>ID tráfego<input name="idTrafego" placeholder="ex.: IG-REELS-12"></label>
     <label>Interesse<input name="interesse"></label></div>
     <label>Observação<input name="obs"></label>
     <label>Corretor<select name="corretor"><option value="">Próximo do rodízio</option>${corretores.map((u) => `<option value="${u.id}">${esc(u.nome || u.email)}</option>`).join('')}</select></label>

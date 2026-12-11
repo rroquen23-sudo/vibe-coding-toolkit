@@ -1,0 +1,6 @@
+{
+  "descricao": "Instagram e Orgânico viram 'Instagram (orgânico)'; Tráfego pago vira 'Instagram (tráfego pago)'. Nova origem OLX. Decisão do Roque em 11/12/2026.",
+  "mapa": { "Instagram": "Instagram (orgânico)", "Orgânico": "Instagram (orgânico)", "Tráfego pago": "Instagram (tráfego pago)" },
+  "listaNova": ["Instagram (orgânico)", "Instagram (tráfego pago)", "OLX", "Indicação", "Site", "Outros"],
+  "listaAntiga": ["Tráfego pago", "Instagram", "Indicação", "Orgânico", "Site", "Outros"]
+}
