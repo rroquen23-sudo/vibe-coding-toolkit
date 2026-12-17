@@ -19,6 +19,15 @@ service cloud.firestore {
     function ehDono() { return resource.data.corretorUid == uid(); }
     function soCampos(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
+    // Arquivar/restaurar lead: quem arquiva fica registrado (arquivadoPor = uid de quem fez).
+    function arquivamentoValido() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['arquivado', 'arquivadoPor', 'arquivadoEm', 'arquivadoMotivo'])
+        || (request.resource.data.arquivado == true && request.resource.data.arquivadoPor == uid())
+        || (request.resource.data.arquivado == false && request.resource.data.get('arquivadoPor', null) == null);
+    }
+    function donoNaoMuda() { return request.resource.data.corretorUid == resource.data.corretorUid; }
+
     function parceriasValidas() {
       return !('parcerias' in request.resource.data)
         || (request.resource.data.parcerias is list && request.resource.data.parcerias.size() > 0
@@ -43,6 +52,22 @@ service cloud.firestore {
       allow write: if isAdmin()
         && request.resource.data.keys().hasOnly(['nome', 'telefone', 'role', 'ativo']);
       allow delete: if isAdmin();
+    }
+
+    // Auditoria: só inserção (ninguém edita nem apaga), leitura só admin. Não guarda dado pessoal do cliente.
+    match /auditoria/{id} {
+      allow read: if isAdmin();
+      // Equipe e admin registram qualquer ação. Corretor parceiro só registra o que faz nos próprios itens
+      // (cancelar reserva, excluir compromisso/pré-cadastro); nunca arquivar/excluir lead, estorno etc.
+      allow create: if (isEquipe() || (isCorretor() && request.resource.data.acao in ['cancelamento', 'exclusao']
+          && request.resource.data.colecao in ['reservas', 'agenda', 'precadastros']))
+        && request.resource.data.uid == uid()
+        && request.resource.data.keys().hasOnly(['acao', 'colecao', 'docId', 'uid', 'nome', 'em', 'antes', 'motivo', 'protocolo'])
+        && request.resource.data.keys().hasAll(['acao', 'colecao', 'docId', 'uid', 'em'])
+        && request.resource.data.acao in ['arquivar', 'restaurar', 'exclusao', 'exclusao_definitiva', 'anonimizacao',
+          'cancelamento', 'estorno', 'recusa', 'desativacao']
+        && request.resource.data.em == request.time;
+      allow update, delete: if false;
     }
 
     match /empreendimentos/{id} {
@@ -103,17 +128,20 @@ service cloud.firestore {
       allow read, create: if isEquipe();
       // Corretor, origem, ID de tráfego e repasse só o Admin altera (métricas de tráfego confiáveis).
       allow update: if isAdmin() || (isEquipe() && !request.resource.data.diff(resource.data).affectedKeys()
-        .hasAny(['corretorUid', 'corretorNome', 'origem', 'idTrafego', 'statusRepasse']));
-      allow delete: if isAdmin();
+        .hasAny(['corretorUid', 'corretorNome', 'origem', 'idTrafego', 'statusRepasse']) && arquivamentoValido());
+      // Exclusão definitiva (pedido do titular, LGPD): só admin e só de lead já arquivado.
+      allow delete: if isAdmin() && resource.data.get('arquivado', false) == true;
     }
 
     match /precadastros/{id} {
-      allow read, update, delete: if isAdmin() || (isCorretor() && ehDono());
+      allow read, delete: if isAdmin() || (isCorretor() && ehDono());
+      allow update: if (isAdmin() || (isCorretor() && ehDono())) && donoNaoMuda();
       allow create: if isCorretor() && criaPraSi();
     }
 
     match /agenda/{id} {
-      allow read, update, delete: if isAdmin() || (isCorretor() && ehDono());
+      allow read, delete: if isAdmin() || (isCorretor() && ehDono());
+      allow update: if (isAdmin() || (isCorretor() && ehDono())) && donoNaoMuda();
       allow create: if isCorretor() && criaPraSi();
     }
   }
