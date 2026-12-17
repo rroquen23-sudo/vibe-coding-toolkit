@@ -112,3 +112,9 @@ test('plano da tabela: lote já vendido não volta a disponível; 180x é lido d
   assert.equal(ops[0][1].status, undefined);
   assert.equal(ops[0][1].preco, 40500);
 });
+
+test('cartão do lote mostra a metragem descritiva quando há medidas e só a área quando não há', () => {
+  const com = { id: '9', emp: 'paraiso-prime', quadra: 'A9', lote: '4', area: 450, preco: 0, status: 'disponivel', frente: 25, fundo: 25, latEsq: 18, latDir: 18 };
+  assert.match(cardLote(com, pp, 'x'), /450 m² \(25x18m\)/);
+  assert.match(cardLote({ ...com, frente: undefined }, pp, 'x'), /450 m²<\/span>/);
+});

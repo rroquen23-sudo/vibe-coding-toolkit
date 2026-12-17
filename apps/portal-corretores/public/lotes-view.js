@@ -1,5 +1,6 @@
 // Montagem da tela de lotes sem Firebase — testada em lotes-view.test.mjs.
 import { fmtBRL, num, simular } from './regras.js';
+import { areaDescritiva } from './medidas.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -35,13 +36,13 @@ export function cardLote(l, cfg, uid) {
   return `<button type="button" class="lote" data-id="${esc(l.id)}">
   <span class="tit"><b>Quadra ${esc(l.quadra)} · Lote ${esc(l.lote)}</b><span class="sitl ${cls}">${txt}</span></span>
   ${p ? `<span class="preco">${fmtBRL(l.preco)}</span>
-  <span class="det">${esc(l.area)} m² · entrada ${p.oficial ? '' : 'a partir de '}${fmtBRL(p.entrada)}</span>
+  <span class="det">${esc(areaDescritiva(l))} · entrada ${p.oficial ? '' : 'a partir de '}${fmtBRL(p.entrada)}</span>
   ${p.oficial ? `<table><tr><th>Plano</th><th>Sem anuais</th><th>Com anuais</th></tr>
     ${p.planos.map((x) => `<tr><td>${x.meses} meses</td><td>${fmtBRL(x.sem)}</td>
       <td>${num(x.com) > 0 ? `${fmtBRL(x.com)}<small>+ ${x.meses / 12} anuais de ${fmtBRL(x.anual)}</small>` : '—'}</td></tr>`).join('')}</table>`
     : `<table><tr><th>Plano</th><th>Parcela</th></tr>
     ${p.planos.map((x) => `<tr><td>${x.meses} meses</td><td>${fmtBRL(x.parcela)}</td></tr>`).join('')}</table>`}`
-    : `<span class="preco pendente">Preço a confirmar</span><span class="det">${esc(l.area)} m²</span>`}
+    : `<span class="preco pendente">Preço a confirmar</span><span class="det">${esc(areaDescritiva(l))}</span>`}
 </button>`;
 }
 

@@ -9,11 +9,12 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js';
 import { firebaseConfig } from './firebase-config.js';
+import { areaDescritiva, temMedidas, NOTA_MEDIDAS } from './medidas.js';
 import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLote } from './regras.js';
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
 import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
 import { planosDoLote, descontoLiberado, calcularSimulacao, degrausDoPlano, entradaMinima } from './simulador.js';
-import { ORIGENS, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego, configCRM, statusEfetivo, emAndamento, perdidoPorPrazo, rotuloStatus, slug, lerFunil, etapasEmUso } from './crm.js';
+import { ORIGENS, origemAtual, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego, configCRM, statusEfetivo, emAndamento, perdidoPorPrazo, rotuloStatus, slug, lerFunil, etapasEmUso } from './crm.js';
 const LOGOS = {
   'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
   'aguas-do-vale': ['img/logo-aguas-do-vale.jpg', 'Condomínio Águas do Vale', 560, 276]
@@ -356,7 +357,7 @@ VIEWS.lotes = (v) => {
       : S.visao === 'cartoes' ? `<div class="lotes">${ls.map((l) => cardLote(l, c, S.user.uid)).join('')}</div>`
         : `<div class="tab-wrap"><table><tr><th>Quadra</th><th>Lote</th><th>Área m²</th><th>Preço</th><th>Situação</th></tr>
       ${ls.map((l) => { const [cls, txt] = situacaoLote(l, S.user.uid); return `<tr data-id="${l.id}" style="cursor:pointer">
-        <td>${esc(l.quadra)}</td><td>${esc(l.lote)}</td><td>${esc(l.area)}</td><td>${precoTxt(l.preco)}</td>
+        <td>${esc(l.quadra)}</td><td>${esc(l.lote)}</td><td>${esc(areaDescritiva(l).replace(/ m²/, ''))}</td><td>${precoTxt(l.preco)}</td>
         <td><span class="sitl ${cls}">${txt}</span>${isAdmin() && l.reservaNome ? `<div class="mut">${esc(l.reservaNome)}</div>` : ''}</td></tr>`; }).join('')}
       </table></div>`;
     $('#lista').querySelectorAll('[data-id]').forEach((el) => (el.onclick = () => modalLote(S.lotes.find((l) => l.id === el.dataset.id))));
@@ -394,7 +395,8 @@ function modalLote(l) {
     <h2>Quadra ${esc(l.quadra)} · Lote ${esc(l.lote)}</h2>
     <p><span class="sitl ${situacaoLote(l, S.user.uid)[0]}">${situacaoLote(l, S.user.uid)[1]}</span>
       ${meu || isAdmin() ? (l.status === 'reservado' ? ` até ${dtFmt(l.reservaAte)}${isAdmin() && l.reservaNome ? ` · ${esc(l.reservaNome)}` : ''}` : '') : ''}</p>
-    <p>Área: <b>${esc(l.area)} m²</b> · Preço: <b>${precoTxt(l.preco)}</b></p>
+    <p>Área: <b>${esc(areaDescritiva(l))}</b> · Preço: <b>${precoTxt(l.preco)}</b></p>
+    ${temMedidas(l) ? `<p class="mut">${esc(NOTA_MEDIDAS)}</p>` : ''}
     <div class="linha">
       ${l.status === 'disponivel' ? '<button data-a="reservar">Reservar</button>' : ''}
       ${meu || (isAdmin() && l.status === 'reservado') ? '<button class="perigo" data-a="cancelar">Cancelar reserva</button>' : ''}
@@ -529,7 +531,7 @@ const nomePlano = (id, c) => id === 'avista' ? 'À vista' : id === 'parcelado' ?
 const pctTxt = (v) => `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 
 function textoProposta(r, l, c) {
-  const linhas = [`PROPOSTA — ${c.nome}`, `Quadra ${l.quadra} · Lote ${l.lote} · ${l.area} m²`, `Valor de tabela: ${fmtBRL(r.preco)}`];
+  const linhas = [`PROPOSTA — ${c.nome}`, `Quadra ${l.quadra} · Lote ${l.lote} · ${areaDescritiva(l)}`, `Valor de tabela: ${fmtBRL(r.preco)}`];
   if (r.desconto) linhas.push(`Condição: −${pctTxt(r.desconto)} → ${fmtBRL(r.valorFinal)}`);
   linhas.push(`Plano: ${nomePlano(r.plano, c)}`);
   if (r.plano === 'avista') linhas.push(`Pagamento único: ${fmtBRL(r.total)}`);
@@ -540,6 +542,7 @@ function textoProposta(r, l, c) {
   }
   const validade = new Date(Date.now() + num(c.validadePropostaDias || 3) * 864e5).toLocaleDateString('pt-BR');
   linhas.push(`Corretor: ${meuNome()}`, `Válida até ${validade}. Sujeita à aprovação da incorporadora.`);
+  if (temMedidas(l)) linhas.push(NOTA_MEDIDAS);
   if (c.notaReajuste) linhas.push(c.notaReajuste);
   return { texto: linhas.join('\n'), validade };
 }
@@ -563,7 +566,8 @@ async function imagemProposta(r, l, c) {
   g.font = fonte(600, 30); g.fillText(c.nome, W - 60, 160); g.textAlign = 'left';
   let y = 320;
   g.fillStyle = '#181818'; g.font = fonte(800, 52); g.fillText(`Quadra ${l.quadra} · Lote ${l.lote}`, 60, y);
-  g.fillStyle = '#585858'; g.font = fonte(400, 32); g.fillText(`${l.area} m² · valor de tabela ${fmtBRL(r.preco)}`, 60, y += 56);
+  g.fillStyle = '#585858'; g.font = fonte(400, 32); g.fillText(`${areaDescritiva(l)} · valor de tabela ${fmtBRL(r.preco)}`, 60, y += 56);
+  if (temMedidas(l)) { g.font = fonte(400, 21); g.fillText(NOTA_MEDIDAS, 60, y + 32); }
   if (r.desconto) { g.fillStyle = '#1f7a4d'; g.font = fonte(700, 34); g.fillText(`Condição especial: −${pctTxt(r.desconto)} → ${fmtBRL(r.valorFinal)}`, 60, y += 64); }
   g.fillStyle = cor; g.font = fonte(700, 36); g.fillText(nomePlano(r.plano, c), 60, y += 90);
   g.fillStyle = '#181818';
@@ -668,7 +672,7 @@ VIEWS.simulador = async (v) => {
     const financiados = planos.filter((p) => p.id.startsWith('f')).map((p) => [p, calcularSimulacao({ ...args, plano: p.id, ...entradaArgs })]);
     corpo.innerHTML = `
     <div class="card"><h2>2. Plano · Quadra ${esc(l.quadra)} · Lote ${esc(l.lote)}</h2>
-      <p class="mut">${esc(l.area)} m² · valor de tabela ${fmtBRL(l.preco)}${l.status === 'reservado' ? ' · <span class="sitl meu">Reservado para você</span>' : ''}</p>
+      <p class="mut">${esc(areaDescritiva(l))} · valor de tabela ${fmtBRL(l.preco)}${l.status === 'reservado' ? ' · <span class="sitl meu">Reservado para você</span>' : ''}</p>
       <div class="planos-sim" role="radiogroup" aria-label="Plano">
         ${planos.map((p) => `<button type="button" role="radio" aria-checked="${p.id === S.sim.plano}" class="plano-card" data-plano="${p.id}">
           <span class="pn">${esc(p.nome)}</span><span class="pv">${cabecalho(p)}</span>
@@ -887,7 +891,7 @@ function formLead(l, corretores, ccfg) {
       <label>Perfil<select name="perfil">${optSel(ccfg.perfis, l.perfil)}</select></label>
       <label>Pagamento / prazo<input name="pagamento" value="${esc(l.pagamento)}"></label>
       <label>Último contato<input name="dataUltimoContato" type="date" value="${esc(l.dataUltimoContato || '')}"></label>
-      ${adm || novo ? `<label>Origem<select name="origem">${optSel(ccfg.origens, l.origem)}</select></label>
+      ${adm || novo ? `<label>Origem<select name="origem">${optSel(ccfg.origens, origemAtual(l.origem))}</select></label>
       <label>ID tráfego (criativo/campanha)<input name="idTrafego" value="${esc(l.idTrafego)}" placeholder="ex.: IG-REELS-12"></label>` : ''}
       ${adm ? `<label>Corretor<select name="corretor">${optSel(opcoesCorretor(corretores, ccfg), valorCorretor(l), 'Sem corretor', l.corretorNome || 'Corretor inativo')}</select></label>
       <label>Status repasse<input name="statusRepasse" value="${esc(l.statusRepasse)}"></label>` : ''}
@@ -900,7 +904,7 @@ function formLead(l, corretores, ccfg) {
       ${!novo && l.arquivado && adm ? '<button type="button" class="perigo" id="lead-del">Excluir definitivamente (pedido do titular)</button>' : ''}
       ${l.telefone ? `<a class="btn sec" href="${wa(l.telefone)}" target="_blank" rel="noopener">WhatsApp do cliente</a>` : ''}
       ${(() => { const u = corretores.find((x) => x.id === l.corretorUid); return u?.telefone && !novo ? `<a class="btn sec" target="_blank" rel="noopener" href="${wa(u.telefone)}?text=${encodeURIComponent(`Olá ${u.nome || ''}! Cliente para você — ${l.nome} · WhatsApp ${l.telefone}${l.interesse ? ` · interesse ${l.interesse}` : ''}${l.origem ? ` · origem ${l.origem}` : ''}. Me retorne o andamento, por favor.`)}">Enviar ao corretor</a>` : ''; })()}</div>
-    ${!novo && (l.origem || l.idTrafego) && !adm ? `<p class="mut">Origem: ${esc(l.origem || '—')}${l.idTrafego ? ` · ID tráfego ${esc(l.idTrafego)}` : ''}</p>` : ''}</form>`, (d) => {
+    ${!novo && (l.origem || l.idTrafego) && !adm ? `<p class="mut">Origem: ${esc(origemAtual(l.origem) || '—')}${l.idTrafego ? ` · ID tráfego ${esc(l.idTrafego)}` : ''}</p>` : ''}</form>`, (d) => {
     const form = $('#flead', d);
     if ($('#lead-arq', d)) $('#lead-arq', d).onclick = () => arquivarLead(l);
     if ($('#lead-rest', d)) $('#lead-rest', d).onclick = () => restaurarLead(l);
@@ -995,7 +999,7 @@ VIEWS.leads = async (v) => {
       <td>${adm ? `<select class="inl" data-campo="temperatura" aria-label="Temperatura">${optSel(ccfg.temperaturas, l.temperatura)}</select>` : chipTemp(l.temperatura)}${l.score !== null && l.score !== undefined && l.score !== '' ? `<div class="mut">score ${esc(l.score)}</div>` : ''}</td>
       <td class="${d !== null && d > alerta && !['convertido'].includes(e) ? 'atraso' : ''}">${d === null ? '—' : `${d} dia${d === 1 ? '' : 's'}`}</td>
       <td>${adm ? `<select class="inl" data-campo="corretor" aria-label="Corretor">${optSel(opcoesCorretor(corretores, ccfg), valorCorretor(l), 'Sem corretor', l.corretorNome || 'Corretor inativo')}</select>` : esc(l.corretorNome || '—')}</td>
-      <td>${adm ? `<select class="inl" data-campo="origem" aria-label="Origem">${optSel(ccfg.origens, l.origem)}</select>` : esc(l.origem || '—')}${l.idTrafego ? `<div class="mut">${esc(l.idTrafego)}</div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8">Nenhum cliente neste filtro.</td></tr>'}
+      <td>${adm ? `<select class="inl" data-campo="origem" aria-label="Origem">${optSel(ccfg.origens, origemAtual(l.origem))}</select>` : esc(origemAtual(l.origem) || '—')}${l.idTrafego ? `<div class="mut">${esc(l.idTrafego)}</div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8">Nenhum cliente neste filtro.</td></tr>'}
     </table></div>
   </div>`;
   v.querySelectorAll('.painel-trafego').forEach((pd) => { if (pd.id !== 'crm-pers') pd.ontoggle = () => { S.abrirPainel = pd.open; }; });
@@ -1223,7 +1227,7 @@ VIEWS.admin = async (v) => {
   </div>
   <div class="card"><h2>Distribuir lead (rodízio)</h2><form id="fl"><div class="grid">
     <label>Nome<input name="nome" required></label><label>WhatsApp<input name="telefone" required></label>
-    <label>Origem<select name="origem">${optSel(ORIGENS, 'Tráfego pago')}</select></label><label>ID tráfego<input name="idTrafego" placeholder="ex.: IG-REELS-12"></label>
+    <label>Origem<select name="origem">${optSel(ORIGENS, 'Instagram (tráfego pago)')}</select></label><label>ID tráfego<input name="idTrafego" placeholder="ex.: IG-REELS-12"></label>
     <label>Interesse<input name="interesse"></label></div>
     <label>Observação<input name="obs"></label>
     <label>Corretor<select name="corretor"><option value="">Próximo do rodízio</option>${corretores.map((u) => `<option value="${u.id}">${esc(u.nome || u.email)}</option>`).join('')}</select></label>
@@ -1456,6 +1460,10 @@ function formEditarLote(l) {
   abrirModal(`<h2>Editar Q${esc(l.quadra)} L${esc(l.lote)}</h2>
     <form id="fe"><div class="grid">
       <label>Área m²<input name="area" inputmode="decimal" value="${esc(l.area)}"></label>
+      <label>Frente m<input name="frente" inputmode="decimal" value="${esc(l.frente ?? '')}"></label>
+      <label>Fundo m<input name="fundo" inputmode="decimal" value="${esc(l.fundo ?? '')}"></label>
+      <label>Lateral esquerda m<input name="latEsq" inputmode="decimal" value="${esc(l.latEsq ?? '')}"></label>
+      <label>Lateral direita m<input name="latDir" inputmode="decimal" value="${esc(l.latDir ?? '')}"></label>
       <label>Preço (vazio = a confirmar)<input name="preco" inputmode="decimal" value="${num(l.preco) > 0 ? esc(l.preco) : ''}"></label>
       <label>Situação<select name="status">${Object.entries(STATUS_LOTE).map(([k, n]) => `<option value="${k}" ${l.status === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     </div><div class="linha"><button>Salvar lote</button>
@@ -1472,6 +1480,7 @@ function formEditarLote(l) {
       e.preventDefault();
       const f = dados(e.target);
       const novo = { area: num(f.area), preco: num(f.preco), status: f.status };
+      for (const k of ['frente', 'fundo', 'latEsq', 'latDir']) novo[k] = num(f[k]) > 0 ? num(f[k]) : null; // vazio = sem medida (mostra só a área)
       if (f.status === 'disponivel') Object.assign(novo, { reservaPor: null, reservaNome: null, reservaAte: null });
       await updateDoc(doc(db, 'lotes', l.id), novo).then(() => { toast('Lote atualizado'); fecharModal(); }).catch(falha);
     };
