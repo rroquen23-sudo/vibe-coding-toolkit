@@ -156,8 +156,8 @@ service cloud.firestore {
     // Publicação no site: o corretor só SOLICITA; quem publica (cria a vitrine) é o admin.
     function campoImovelOk() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['codigo', 'titulo', 'tipo', 'endereco', 'bairro', 'cidade', 'descricao', 'obsInterna', 'quartos', 'banheiros',
-          'vagas', 'area', 'valorAluguel', 'condominio', 'iptu', 'diferenciais', 'fotos', 'proprietarioId', 'status', 'emp', 'corretorUid',
+      return d.keys().hasOnly(['codigo', 'titulo', 'tipo', 'bairro', 'cidade', 'descricao', 'quartos', 'banheiros',
+          'vagas', 'area', 'valorAluguel', 'condominio', 'iptu', 'diferenciais', 'fotos', 'status', 'emp', 'corretorUid',
           'corretorNome', 'publicacao', 'arquivado', 'arquivadoPor', 'arquivadoEm', 'arquivadoMotivo', 'criadoEm', 'atualizadoEm'])
         && d.codigo is string && d.codigo.size() > 0 && d.codigo.size() <= 20
         && d.tipo in ['Casa', 'Apartamento', 'Kitnet', 'Sala comercial', 'Terreno', 'Outro']
@@ -185,8 +185,21 @@ service cloud.firestore {
       allow update: if campoImovelOk() && donoNaoMuda() && arquivamentoValido() && publicacaoValida()
         && (isEquipe() || (temAlugueis() && ehDono() && resource.data.get('arquivado', false) != true
           // Captador não arquiva, não troca o dono nem mexe no status (alugar/reservar passa pelo contrato).
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['arquivado', 'arquivadoPor', 'arquivadoEm', 'arquivadoMotivo', 'status', 'proprietarioId'])));
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['arquivado', 'arquivadoPor', 'arquivadoEm', 'arquivadoMotivo', 'status'])));
       allow delete: if isAdmin() && resource.data.get('arquivado', false) == true;
+    }
+    // Dados internos do imóvel (endereço completo, observação, proprietário) ficam em subdocumento separado:
+    // só equipe/admin e o captador leem; o proprietário só a equipe define. Nunca vão para a vitrine.
+    match /imoveis/{id}/interno/{docId} {
+      function dono() { return get(/databases/$(db)/documents/imoveis/$(id)).data.corretorUid == uid(); }
+      function donoDepois() { return getAfter(/databases/$(db)/documents/imoveis/$(id)).data.corretorUid == uid(); }
+      allow read: if isEquipe() || (temAlugueis() && dono());
+      allow create, update: if docId == 'dados' && request.resource.data.keys().hasOnly(['endereco', 'obsInterna', 'proprietarioId'])
+        && (!('endereco' in request.resource.data) || request.resource.data.endereco.size() <= 160)
+        && (!('obsInterna' in request.resource.data) || request.resource.data.obsInterna.size() <= 500)
+        && (isEquipe() || (temAlugueis() && donoDepois()
+          && request.resource.data.get('proprietarioId', null) == (resource == null ? null : resource.data.get('proprietarioId', null))));
+      allow delete: if isAdmin();
     }
     match /proprietarios/{id} {
       allow read, create, update: if isEquipe();
@@ -209,13 +222,18 @@ service cloud.firestore {
         allow read: if isEquipe() || (temAlugueis() && get(/databases/$(db)/documents/contratos/$(id)).data.corretorUid == uid());
         // Equipe cria e marca pago; só o admin estorna (paga -> outro status) e ninguém apaga.
         allow create: if isEquipe();
-        allow update: if isAdmin() || (isEquipe() && resource.data.status != 'paga');
+        // Só status e dados do pagamento mudam (valor, vencimento e competência ficam travados); `repasseEm` só o admin.
+        allow update: if request.resource.data.status in ['aberta', 'paga', 'atrasada']
+          && (isAdmin() ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'pagoEm', 'pagoPor', 'repasseEm'])
+            : (isEquipe() && resource.data.status != 'paga'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'pagoEm', 'pagoPor'])));
         allow delete: if false;
       }
     }
 
     // ---------- Site público ----------
     // Vitrine: leitura aberta (cópia sanitizada), criação/edição só do admin, retirada pela equipe.
+    // O formulário de lead do site (`leadsSite`) entra junto com S4 (App Check + honeypot), não aqui.
     match /vitrine/{id} {
       allow read: if true;
       allow create, update: if isAdmin()
@@ -223,23 +241,6 @@ service cloud.firestore {
           'banheiros', 'vagas', 'valorAluguel', 'diferenciais', 'disponivel', 'publicadoEm'])
         && request.resource.data.keys().hasAll(['codigo', 'titulo', 'tipo', 'bairro', 'cidade', 'fotos', 'disponivel']);
       allow delete: if isEquipe();
-    }
-    // Leads do formulário do site: o público só cria (com consentimento e campos validados); equipe lê.
-    match /leadsSite/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['nome', 'telefone', 'email', 'interesse', 'mensagem', 'consentimento', 'criadoEm'])
-        && request.resource.data.keys().hasAll(['nome', 'telefone', 'consentimento', 'criadoEm'])
-        && request.resource.data.nome is string && request.resource.data.nome.size() >= 2 && request.resource.data.nome.size() <= 80
-        && request.resource.data.telefone is string && request.resource.data.telefone.matches('^[0-9+() -]{8,20}$')
-        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 120))
-        && (!('interesse' in request.resource.data) || (request.resource.data.interesse is string && request.resource.data.interesse.size() <= 120))
-        && (!('mensagem' in request.resource.data) || (request.resource.data.mensagem is string && request.resource.data.mensagem.size() <= 1000))
-        && request.resource.data.consentimento is map
-        && request.resource.data.consentimento.keys().hasOnly(['aceito', 'texto', 'versao'])
-        && request.resource.data.consentimento.aceito == true
-        && request.resource.data.consentimento.texto is string && request.resource.data.consentimento.texto.size() <= 600
-        && request.resource.data.criadoEm == request.time;
-      allow read: if isEquipe();
-      allow update, delete: if isAdmin();
     }
   }
 }

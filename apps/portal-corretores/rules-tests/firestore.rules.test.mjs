@@ -2,7 +2,7 @@
 import test, { before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, addDoc, collection, query, where, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, addDoc, collection, query, where, serverTimestamp, writeBatch } from 'firebase/firestore';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8085').split(':');
 let env;
@@ -46,6 +46,7 @@ beforeEach(async () => {
     await setDoc(doc(d, 'imoveis', 'I1'), { ...IMOVEL, corretorUid: 'alug' });
     await setDoc(doc(d, 'imoveis', 'I2'), { ...IMOVEL, codigo: 'AP-2', status: 'alugado', corretorUid: 'alug2' });
     await setDoc(doc(d, 'imoveis', 'I3'), { ...IMOVEL, codigo: 'AP-3', corretorUid: 'alug2', status: 'inativo', arquivado: true, arquivadoPor: 'adm' });
+    await setDoc(doc(d, 'imoveis', 'I1', 'interno', 'dados'), { endereco: 'Rua A, 10', obsInterna: 'x', proprietarioId: 'P1' });
     await setDoc(doc(d, 'proprietarios', 'P1'), { nome: 'Dono', cpf: '12345678909' });
     await setDoc(doc(d, 'inquilinos', 'Q1'), { nome: 'Inquilino', cpf: '12345678909', corretorUid: 'alug' });
     await setDoc(doc(d, 'contratos', 'C1'), { imovelId: 'I2', inquilinoId: 'Q1', corretorUid: 'alug', status: 'ativo' });
@@ -55,11 +56,10 @@ beforeEach(async () => {
   });
 });
 
-const IMOVEL = { codigo: 'AP-1', titulo: 'Apto 2 quartos', tipo: 'Apartamento', endereco: 'Rua A, 10', bairro: 'Centro', cidade: 'Recife',
-  valorAluguel: 1500, status: 'disponivel', emp: 'alugueis-imoveis', proprietarioId: 'P1', corretorUid: 'alug' };
+const IMOVEL = { codigo: 'AP-1', titulo: 'Apto 2 quartos', tipo: 'Apartamento', bairro: 'Centro', cidade: 'Recife',
+  valorAluguel: 1500, status: 'disponivel', emp: 'alugueis-imoveis', corretorUid: 'alug' };
 const VITRINE = { codigo: 'AP-1', titulo: 'Apto 2 quartos', tipo: 'Apartamento', bairro: 'Centro', cidade: 'Recife', fotos: ['https://x.test/1.jpg'],
   valorAluguel: 1500, disponivel: true };
-const SITE = { nome: 'Maria Silva', telefone: '81999990000', consentimento: { aceito: true, texto: 'Autorizo contato', versao: 'v1' } };
 
 const db = (uid) => (uid ? env.authenticatedContext(uid).firestore() : env.unauthenticatedContext().firestore());
 
@@ -288,6 +288,8 @@ test('imóveis: criar — parceiro e equipe criam para si; sem parceria, outro d
   await assertFails(setDoc(doc(db('alug'), 'imoveis', 'N6'), { ...novo, extra: 1 }));
   await assertFails(setDoc(doc(db('alug'), 'imoveis', 'N7'), { ...novo, valorAluguel: 0 }));
   await assertFails(setDoc(doc(db('alug'), 'imoveis', 'N8'), { ...novo, publicacao: { status: 'aprovada' } }));
+  // endereço, observação e proprietário NÃO podem ficar no documento do imóvel (vão para o subdocumento interno)
+  for (const k of ['endereco', 'obsInterna', 'proprietarioId']) await assertFails(setDoc(doc(db('alug'), 'imoveis', 'N9'), { ...novo, [k]: 'x' }));
 });
 test('imóveis: captador edita o próprio; não muda status, dono nem arquiva; outro corretor não edita', async () => {
   await assertSucceeds(updateDoc(doc(db('alug'), 'imoveis', 'I1'), { ...IMOVEL, corretorUid: 'alug', valorAluguel: 1600 }));
@@ -354,7 +356,11 @@ test('contratos e cobranças: corretor do contrato lê; outro não; só equipe e
   await assertFails(getDoc(doc(db('alug2'), 'contratos', 'C1', 'cobrancas', 'K1')));
   await assertFails(updateDoc(doc(db('alug'), 'contratos', 'C1'), { status: 'encerrado' }));
   await assertFails(updateDoc(doc(db('alug'), 'contratos', 'C1', 'cobrancas', 'K1'), { status: 'paga' }));
-  await assertSucceeds(updateDoc(doc(db('eq'), 'contratos', 'C1', 'cobrancas', 'K1'), { status: 'paga' }));
+  await assertFails(updateDoc(doc(db('eq'), 'contratos', 'C1', 'cobrancas', 'K1'), { valor: 1 })); // valor travado
+  await assertFails(updateDoc(doc(db('eq'), 'contratos', 'C1', 'cobrancas', 'K1'), { status: 'paga', vencimento: '2030-01-01' }));
+  await assertFails(updateDoc(doc(db('eq'), 'contratos', 'C1', 'cobrancas', 'K1'), { status: 'paga', repasseEm: '2027-02-01' })); // repasse só admin
+  await assertFails(updateDoc(doc(db('eq'), 'contratos', 'C1', 'cobrancas', 'K1'), { status: 'perdoada' }));
+  await assertSucceeds(updateDoc(doc(db('eq'), 'contratos', 'C1', 'cobrancas', 'K1'), { status: 'paga', pagoEm: '2027-01-05', pagoPor: 'eq' }));
   await assertFails(updateDoc(doc(db('eq'), 'contratos', 'C1', 'cobrancas', 'K2'), { status: 'aberta' })); // estorno é do admin
   await assertSucceeds(updateDoc(doc(db('adm'), 'contratos', 'C1', 'cobrancas', 'K2'), { status: 'aberta' }));
   await assertFails(deleteDoc(doc(db('adm'), 'contratos', 'C1')));
@@ -373,22 +379,29 @@ test('vitrine: leitura pública; só o admin cria; equipe retira; chaves proibid
   await assertFails(deleteDoc(doc(db('alug'), 'vitrine', 'I1')));
   await assertSucceeds(deleteDoc(doc(db('eq'), 'vitrine', 'I1')));
 });
-test('anônimo não lê imóveis, leads, leadsSite, inquilinos, contratos', async () => {
+test('anônimo não lê imóveis, leads, inquilinos, contratos, proprietários', async () => {
   for (const [c, id] of [['imoveis', 'I1'], ['leads', 'ld1'], ['inquilinos', 'Q1'], ['contratos', 'C1'], ['proprietarios', 'P1']]) await assertFails(getDoc(doc(db(), c, id)));
-  await assertFails(getDocs(collection(db(), 'leadsSite')));
 });
-test('leadsSite: anônimo cria com consentimento e campos válidos; sem consentimento, campo extra ou dado ruim falham; leitura só equipe', async () => {
-  const ok = { ...SITE, criadoEm: serverTimestamp() };
-  await assertSucceeds(addDoc(collection(db(), 'leadsSite'), ok));
-  await assertSucceeds(addDoc(collection(db(), 'leadsSite'), { ...ok, email: 'a@b.test', interesse: 'AP-1', mensagem: 'Quero visitar' }));
-  await assertFails(addDoc(collection(db(), 'leadsSite'), { ...ok, consentimento: { aceito: false, texto: 't', versao: 'v1' } }));
-  await assertFails(addDoc(collection(db(), 'leadsSite'), { nome: 'Maria', telefone: '81999990000', criadoEm: serverTimestamp() }));
-  await assertFails(addDoc(collection(db(), 'leadsSite'), { ...ok, cpf: '123' }));
-  await assertFails(addDoc(collection(db(), 'leadsSite'), { ...ok, telefone: 'abc' }));
-  await assertFails(addDoc(collection(db(), 'leadsSite'), { ...ok, nome: 'x'.repeat(81) }));
-  await assertFails(addDoc(collection(db(), 'leadsSite'), { ...ok, mensagem: 'x'.repeat(1001) }));
-  await assertFails(addDoc(collection(db(), 'leadsSite'), { ...ok, criadoEm: new Date('2020-01-01') }));
-  await assertFails(addDoc(collection(db(), 'leads'), { nome: 'Maria', telefone: '81999990000' })); // público não escreve no CRM
-  await assertFails(getDocs(collection(db('alug'), 'leadsSite')));
-  await assertSucceeds(getDocs(collection(db('eq'), 'leadsSite')));
+
+test('imóvel interno: captador e equipe leem; outro corretor, sem parceria e anônimo não; proprietário só a equipe define', async () => {
+  const ref = (uid, id = 'I1') => doc(db(uid), 'imoveis', id, 'interno', 'dados');
+  for (const uid of ['alug', 'eq', 'adm']) await assertSucceeds(getDoc(ref(uid)));
+  for (const uid of ['alug2', 'cor1', 'pend', 'inativo', undefined]) await assertFails(getDoc(ref(uid)));
+  await assertSucceeds(updateDoc(ref('alug'), { endereco: 'Rua B, 20', obsInterna: 'y' }));
+  await assertFails(updateDoc(ref('alug'), { proprietarioId: 'P2' })); // captador não define proprietário
+  await assertFails(updateDoc(ref('alug2'), { endereco: 'invasão' }));
+  await assertSucceeds(updateDoc(ref('eq'), { proprietarioId: 'P2' }));
+  await assertFails(updateDoc(ref('eq'), { cpfDoDono: '123' })); // campo fora da lista
+  await assertFails(deleteDoc(ref('eq')));
+  await assertSucceeds(deleteDoc(ref('adm')));
+});
+test('imóvel interno: o captador cria junto com o imóvel (lote atômico) e a vitrine nunca recebe esses campos', async () => {
+  const c = db('alug');
+  const b = writeBatch(c);
+  const ref = doc(c, 'imoveis', 'N1');
+  b.set(ref, { ...IMOVEL, criadoEm: serverTimestamp() });
+  b.set(doc(c, 'imoveis', 'N1', 'interno', 'dados'), { endereco: 'Rua C, 3', obsInterna: '' });
+  await assertSucceeds(b.commit());
+  await assertFails(setDoc(doc(db('adm'), 'vitrine', 'V9'), { ...VITRINE, endereco: 'Rua C, 3' }));
+  await assertFails(setDoc(doc(db('adm'), 'vitrine', 'V9'), { ...VITRINE, interno: { endereco: 'x' } }));
 });

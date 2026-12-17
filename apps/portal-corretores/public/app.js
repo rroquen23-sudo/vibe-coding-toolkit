@@ -14,7 +14,7 @@ import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLo
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
 import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
 import { planosDoLote, descontoLiberado, calcularSimulacao, degrausDoPlano, entradaMinima } from './simulador.js';
-import { EMP_ALUGUEIS, TIPOS_IMOVEL, STATUS_IMOVEL, PUBLICACAO, validarImovel, filtrarImoveis, faltaParaPublicar, vitrineDoImovel, precoAluguel } from './alugueis.js';
+import { EMP_ALUGUEIS, TIPOS_IMOVEL, STATUS_IMOVEL, PUBLICACAO, podeArquivarImovel, validarImovel, filtrarImoveis, faltaParaPublicar, vitrineDoImovel, precoAluguel } from './alugueis.js';
 import { ORIGENS, origemAtual, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego, configCRM, statusEfetivo, emAndamento, perdidoPorPrazo, rotuloStatus, slug, lerFunil, etapasEmUso } from './crm.js';
 const LOGOS = {
   'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
@@ -1086,8 +1086,10 @@ VIEWS.alugueis = async (v) => {
   v.querySelectorAll('[data-abrir]').forEach((b) => (b.onclick = () => formImovel(todos.find((i) => i.id === b.dataset.abrir))));
 };
 
-function formImovel(i) {
+async function formImovel(i) {
   const novo = !i;
+  // Endereço completo e observação interna ficam em imoveis/{id}/interno/dados (só equipe e captador leem).
+  const interno = i ? ((await getDoc(doc(db, 'imoveis', i.id, 'interno', 'dados')).catch(() => null))?.data?.() || {}) : {};
   const dono = novo || i.corretorUid === S.user.uid;
   const edita = isEquipe() || (dono && !i?.arquivado);
   const pub = i?.publicacao?.status;
@@ -1109,11 +1111,11 @@ function formImovel(i) {
       <label>IPTU (R$, interno)<input name="iptu" inputmode="decimal" value="${esc(i?.iptu ?? '')}" ${ro}></label>
       ${isEquipe() && !novo ? `<label>Situação<select name="status">${Object.entries(STATUS_IMOVEL).map(([k, n]) => `<option value="${k}" ${i.status === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
     </div>
-    <label>Endereço completo (interno, não vai ao site)<input name="endereco" maxlength="160" value="${esc(i?.endereco)}" ${ro}></label>
+    <label>Endereço completo (interno, não vai ao site)<input name="endereco" maxlength="160" value="${esc(interno.endereco)}" ${ro}></label>
     <label>Descrição (aparece no site)<textarea name="descricao" maxlength="1500" ${ro}>${esc(i?.descricao)}</textarea></label>
     <label>Diferenciais (separe por vírgula)<input name="diferenciais" value="${esc((i?.diferenciais || []).join(', '))}" ${ro}></label>
     <label>Fotos (um link https:// por linha, máx. 10)<textarea name="fotos" ${ro}>${esc((i?.fotos || []).join('\n'))}</textarea></label>
-    <label>Observação interna<input name="obsInterna" maxlength="500" value="${esc(i?.obsInterna)}" ${ro}></label>
+    <label>Observação interna<input name="obsInterna" maxlength="500" value="${esc(interno.obsInterna)}" ${ro}></label>
     <p class="mut">Dados do proprietário e do inquilino não ficam aqui. Nada além de título, descrição, fotos, bairro, cidade e valor vai para o site.</p>
     <p id="fi-erro" role="alert" style="color:var(--erro)"></p>
     ${edita ? `<div class="linha"><button>${novo ? 'Cadastrar imóvel' : 'Salvar'}</button></div>` : ''}</form>
@@ -1130,13 +1132,15 @@ function formImovel(i) {
     $('#fi', d).onsubmit = async (e) => {
       e.preventDefault();
       const f = dados(e.target);
-      const { erros, dados: dd } = validarImovel(f);
+      const { erros, dados: dd, interno: ii } = validarImovel(f);
       if (erros.length) return erro(erros.join(' '));
-      delete dd.proprietarioId; // proprietário entra no cadastro de proprietários (T3)
       const agora = serverTimestamp();
       if (novo) {
-        await addDoc(collection(db, 'imoveis'), { ...dd, status: 'disponivel', emp: EMP_ALUGUEIS, corretorUid: S.user.uid, corretorNome: meuNome(), criadoEm: agora, atualizadoEm: agora })
-          .then(() => { toast('Imóvel cadastrado'); fecharModal(); render(); }).catch(falha);
+        const nb = writeBatch(db);
+        const nref = doc(collection(db, 'imoveis'));
+        nb.set(nref, { ...dd, status: 'disponivel', emp: EMP_ALUGUEIS, corretorUid: S.user.uid, corretorNome: meuNome(), criadoEm: agora, atualizadoEm: agora });
+        nb.set(doc(db, 'imoveis', nref.id, 'interno', 'dados'), ii);
+        await nb.commit().then(() => { toast('Imóvel cadastrado'); fecharModal(); render(); }).catch(falha);
         return;
       }
       const upd = { ...dd, atualizadoEm: agora };
@@ -1150,6 +1154,7 @@ function formImovel(i) {
         }
       }
       b.update(doc(db, 'imoveis', i.id), upd);
+      b.set(doc(db, 'imoveis', i.id, 'interno', 'dados'), ii, { merge: true });
       await b.commit().then(() => { toast('Imóvel atualizado'); fecharModal(); render(); }).catch(falha);
     };
     if (novo) return;
@@ -1197,6 +1202,8 @@ function formImovel(i) {
       await b.commit().then(() => { toast('Imóvel tirado do site'); render(); }).catch(falha);
     };
     if ($('#b-arq', d)) $('#b-arq', d).onclick = async () => {
+      const contratos = (await getDocs(query(collection(db, 'contratos'), where('imovelId', '==', i.id), where('status', '==', 'ativo'))).catch(() => null))?.docs.map((x) => ({ id: x.id, ...x.data() })) || [];
+      if (!podeArquivarImovel(i.id, contratos)) return toast('Este imóvel tem contrato ativo. Encerre o contrato antes de arquivar.', true);
       const r = await confirmar({ titulo: `Arquivar ${i.codigo}?`, texto: 'O imóvel sai das listas e do site. Dá para restaurar em "Ver arquivados".', botao: 'Arquivar', motivo: 'obrigatorio' });
       if (!r) return;
       const b = writeBatch(db);

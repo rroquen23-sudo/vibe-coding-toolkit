@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validarImovel, filtrarImoveis, faltaParaPublicar, vitrineDoImovel, VITRINE_CAMPOS, CAMPOS_PROIBIDOS_VITRINE, precoAluguel } from './public/alugueis.js';
+import { podeArquivarImovel, validarContrato, validarImovel, filtrarImoveis, faltaParaPublicar, vitrineDoImovel, VITRINE_CAMPOS, CAMPOS_PROIBIDOS_VITRINE, precoAluguel } from './public/alugueis.js';
 
 const form = { codigo: 'ap-1', titulo: 'Apto 2 quartos', tipo: 'Apartamento', endereco: 'Rua A, 10, ap 3', bairro: 'Centro', cidade: 'Recife',
   quartos: '2', valorAluguel: '1.500,00', condominio: '300', iptu: '80', fotos: 'https://x.test/1.jpg\nhttps://x.test/2.jpg', diferenciais: 'Varanda, Garagem', proprietarioId: 'P1' };
 
 test('validarImovel normaliza e aceita um formulário completo', () => {
-  const { erros, dados } = validarImovel(form);
+  const { erros, dados, interno } = validarImovel(form);
   assert.deepEqual(erros, []);
+  assert.deepEqual(interno, { endereco: 'Rua A, 10, ap 3', obsInterna: '' });
+  assert.ok(!('endereco' in dados) && !('proprietarioId' in dados) && !('obsInterna' in dados), 'dados internos não ficam no documento do imóvel');
   assert.equal(dados.codigo, 'AP-1');
   assert.equal(dados.valorAluguel, 1500);
   assert.deepEqual(dados.fotos, ['https://x.test/1.jpg', 'https://x.test/2.jpg']);
@@ -50,4 +52,23 @@ test('vitrine: só campos permitidos, nada interno vaza mesmo que o imóvel tenh
 test('precoAluguel', () => {
   assert.match(precoAluguel(1500), /1\.500,00/);
   assert.equal(precoAluguel(0), 'A combinar');
+});
+
+test('T4: contrato ativo impede arquivar o imóvel', () => {
+  const cs = [{ imovelId: 'I1', status: 'ativo' }, { imovelId: 'I2', status: 'encerrado' }];
+  assert.equal(podeArquivarImovel('I1', cs), false);
+  assert.equal(podeArquivarImovel('I2', cs), true);
+  assert.equal(podeArquivarImovel('I3', cs), true);
+});
+test('T4: validarContrato — unicidade de contrato ativo, fim > início, dia e valor', () => {
+  const ok = { imovelId: 'I1', inquilinoId: 'Q1', inicio: '2027-01-01', fim: '2028-01-01', diaVencimento: 10, valor: 1500 };
+  assert.deepEqual(validarContrato(ok, []), []);
+  assert.deepEqual(validarContrato(ok, [{ id: 'X', imovelId: 'I1', status: 'encerrado' }]), []);
+  assert.ok(validarContrato(ok, [{ id: 'X', imovelId: 'I1', status: 'ativo' }]).some((e) => /já tem contrato ativo/.test(e)));
+  assert.deepEqual(validarContrato({ ...ok, id: 'X' }, [{ id: 'X', imovelId: 'I1', status: 'ativo' }]), []); // editar o próprio
+  assert.ok(validarContrato({ ...ok, fim: '2027-01-01' }, []).some((e) => /depois do início/.test(e)));
+  assert.ok(validarContrato({ ...ok, fim: '2026-12-01' }, []).some((e) => /depois do início/.test(e)));
+  assert.ok(validarContrato({ ...ok, inicio: '' }, []).some((e) => /datas/.test(e)));
+  assert.ok(validarContrato({ ...ok, diaVencimento: 31 }, []).length === 1);
+  assert.ok(validarContrato({ ...ok, valor: 0 }, []).length === 1);
 });
