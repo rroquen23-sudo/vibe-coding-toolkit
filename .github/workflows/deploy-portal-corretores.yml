@@ -41,7 +41,7 @@ jobs:
           node-version: "24"
       - name: Business rule and view tests
         working-directory: ${{ env.APP_DIR }}
-        run: node --test regras.test.mjs lotes-view.test.mjs simulador.test.mjs crm.test.mjs medidas.test.mjs tools/tabela-cripto.test.mjs
+        run: node --test regras.test.mjs lotes-view.test.mjs simulador.test.mjs crm.test.mjs medidas.test.mjs alugueis.test.mjs tools/tabela-cripto.test.mjs
       - name: Firestore rules tests (emulator; Java is preinstalled on ubuntu-latest)
         working-directory: ${{ env.APP_DIR }}/rules-tests
         run: |

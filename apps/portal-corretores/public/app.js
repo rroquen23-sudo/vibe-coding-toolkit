@@ -14,6 +14,7 @@ import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLo
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
 import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
 import { planosDoLote, descontoLiberado, calcularSimulacao, degrausDoPlano, entradaMinima } from './simulador.js';
+import { EMP_ALUGUEIS, TIPOS_IMOVEL, STATUS_IMOVEL, PUBLICACAO, validarImovel, filtrarImoveis, faltaParaPublicar, vitrineDoImovel, precoAluguel } from './alugueis.js';
 import { ORIGENS, origemAtual, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego, configCRM, statusEfetivo, emAndamento, perdidoPorPrazo, rotuloStatus, slug, lerFunil, etapasEmUso } from './crm.js';
 const LOGOS = {
   'paraiso-prime': ['img/logo-paraiso-prime.webp', 'Condomínio Paraíso Prime', 480, 291],
@@ -102,6 +103,7 @@ const S = { user: null, perfil: null, emps: {}, empId: null, lotes: [], unsub: n
 const isAdmin = () => S.perfil?.role === 'admin';
 // Equipe interna (time comercial/backoffice): usa o CRM; corretores parceiros não veem o CRM.
 const isEquipe = () => ['equipe', 'admin'].includes(S.perfil?.role);
+const podeAlugueis = () => isEquipe() || (S.perfil?.parcerias || []).includes('alugueis-imoveis');
 const PAPEIS = [['corretor', 'Corretor parceiro'], ['equipe', 'Equipe interna'], ['admin', 'Administrador']];
 const cfg = () => ({ ...(EMP_PADRAO[S.empId] || EMP_PADRAO['paraiso-prime']), ...(S.emps[S.empId] || {}) });
 const precoTxt = (p) => (num(p) > 0 ? fmtBRL(p) : 'Preço a confirmar');
@@ -240,13 +242,14 @@ async function carregarEmps() {
 
 const TABS = [
   ['lotes', 'Disponibilidade'], ['simulador', 'Simulador'], ['reservas', 'Reservas'], ['vendas', 'Vendas'],
-  ['leads', 'Leads (CRM)'], ['agenda', 'Agenda'], ['precad', 'Pré-cadastros'], ['comissoes', 'Comissões']
+  ['leads', 'Leads (CRM)'], ['alugueis', 'Aluguéis'], ['agenda', 'Agenda'], ['precad', 'Pré-cadastros'], ['comissoes', 'Comissões']
 ];
 
 function shell() {
-  const base = TABS.filter(([k]) => k !== 'leads' || isEquipe());
+  const base = TABS.filter(([k]) => (k !== 'leads' || isEquipe()) && (k !== 'alugueis' || podeAlugueis()));
   const tabs = isAdmin() ? [...base, ['admin', 'Admin']] : base;
   if (S.tab === 'leads' && !isEquipe()) S.tab = 'lotes';
+  if (S.tab === 'alugueis' && !podeAlugueis()) S.tab = 'lotes';
   const opts = Object.entries(S.emps)
     .filter(([, e]) => e.ativo || isAdmin())
     .map(([id, e]) => `<option value="${id}" ${id === S.empId ? 'selected' : ''}>${esc(e.nome)}</option>`)
@@ -1040,6 +1043,186 @@ VIEWS.leads = async (v) => {
 
 // ---------- agenda ----------
 const TIPOS_AGENDA = ['Visita ao condomínio', 'Ligação', 'Reunião', 'Assinatura'];
+// ---------- Aluguéis: imóveis (T2) e publicação no site (S2) ----------
+const chipPub = (i) => (i.publicacao?.status ? `<span class="sitl ${i.publicacao.status === 'aprovada' ? 'disponivel' : 'reservado'}">${esc(PUBLICACAO[i.publicacao.status] || i.publicacao.status)}</span>` : '<span class="mut">—</span>');
+async function carregarImoveis() {
+  const col = collection(db, 'imoveis');
+  const snaps = isEquipe()
+    ? [await getDocs(query(col, where('emp', '==', EMP_ALUGUEIS)))]
+    : await Promise.all([getDocs(query(col, where('status', '==', 'disponivel'))), getDocs(query(col, where('corretorUid', '==', S.user.uid)))]);
+  const m = new Map();
+  snaps.forEach((s) => s.docs.forEach((d) => m.set(d.id, { id: d.id, ...d.data() })));
+  return [...m.values()].sort((a, b) => String(a.codigo).localeCompare(String(b.codigo), 'pt', { numeric: true }));
+}
+VIEWS.alugueis = async (v) => {
+  const F = (S.fAlu ||= { status: '', tipo: '', min: '', max: '', busca: '', arquivados: false });
+  const todos = await carregarImoveis();
+  const arq = todos.filter((i) => i.arquivado).length;
+  const ls = filtrarImoveis(todos, F);
+  const pend = isAdmin() ? todos.filter((i) => i.publicacao?.status === 'solicitada' && !i.arquivado) : [];
+  v.innerHTML = `${pend.length ? `<div class="card"><h2>Publicações pendentes (${pend.length})</h2>
+    <p class="mut">Só o administrador aprova. Confira título, descrição, fotos e a autorização do proprietário antes de publicar.</p>
+    ${pend.map((i) => `<div class="linha"><b>${esc(i.codigo)}</b> ${esc(i.titulo)} <button class="sec" data-abrir="${i.id}">Revisar</button></div>`).join('')}</div>` : ''}
+  <div class="card"><div class="linha" style="justify-content:space-between"><h2>Imóveis para locação</h2><button id="ni">Novo imóvel</button></div>
+    <div class="grid">
+      <label class="busca">Buscar<input id="fa-busca" type="search" placeholder="Código, título, bairro ou cidade" value="${esc(F.busca)}"></label>
+      <label>Situação<select id="fa-status">${optSel(Object.keys(STATUS_IMOVEL), F.status, 'Todas').replace(/>(disponivel|reservado|alugado|inativo)</g, (_, k) => `>${STATUS_IMOVEL[k]}<`)}</select></label>
+      <label>Tipo<select id="fa-tipo">${optSel(TIPOS_IMOVEL, F.tipo, 'Todos')}</select></label>
+      <label>Aluguel mín.<input id="fa-min" inputmode="decimal" value="${esc(F.min)}"></label>
+      <label>Aluguel máx.<input id="fa-max" inputmode="decimal" value="${esc(F.max)}"></label></div>
+    ${isEquipe() && arq ? `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fa-arq" style="width:auto" ${F.arquivados ? 'checked' : ''}> Ver arquivados (${arq})</label>` : ''}
+    <div class="tab-wrap"><table><tr><th>Código</th><th>Imóvel</th><th>Tipo</th><th>Aluguel</th><th>Situação</th><th>Site</th></tr>
+    ${ls.map((i) => `<tr data-id="${i.id}" style="cursor:pointer"><td><b>${esc(i.codigo)}</b></td><td>${esc(i.titulo || '—')}<div class="mut">${esc(i.bairro)} · ${esc(i.cidade)}</div></td>
+      <td>${esc(i.tipo)}</td><td>${precoAluguel(i.valorAluguel)}</td><td>${esc(STATUS_IMOVEL[i.status] || i.status)}</td><td>${chipPub(i)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Nenhum imóvel encontrado.</td></tr>'}
+    </table></div>
+    <p class="mut">${ls.length} imóvel(is). ${isEquipe() ? '' : 'Você vê os imóveis disponíveis e os que você captou.'}</p></div>`;
+  const redesenhar = () => render();
+  const ligar = (id, campo, evento = 'onchange') => { const el = $(id, v); if (el) el[evento] = (e) => { F[campo] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; redesenhar(); }; };
+  ligar('#fa-status', 'status'); ligar('#fa-tipo', 'tipo'); ligar('#fa-min', 'min'); ligar('#fa-max', 'max'); ligar('#fa-arq', 'arquivados');
+  const busca = $('#fa-busca', v);
+  busca.oninput = (e) => { F.busca = e.target.value; clearTimeout(busca.h); busca.h = setTimeout(() => { redesenhar(); const n = $('#fa-busca'); n?.focus(); n?.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  $('#ni', v).onclick = () => formImovel(null);
+  v.querySelectorAll('tr[data-id]').forEach((tr) => (tr.onclick = () => formImovel(todos.find((i) => i.id === tr.dataset.id))));
+  v.querySelectorAll('[data-abrir]').forEach((b) => (b.onclick = () => formImovel(todos.find((i) => i.id === b.dataset.abrir))));
+};
+
+function formImovel(i) {
+  const novo = !i;
+  const dono = novo || i.corretorUid === S.user.uid;
+  const edita = isEquipe() || (dono && !i?.arquivado);
+  const pub = i?.publicacao?.status;
+  const falta = i ? faltaParaPublicar(i) : [];
+  const ro = edita ? '' : 'disabled';
+  abrirModal(`<h2>${novo ? 'Novo imóvel' : `Imóvel ${esc(i.codigo)}`}${i?.arquivado ? ' (arquivado)' : ''}</h2>
+    <form id="fi"><div class="grid">
+      <label>Código<input name="codigo" required maxlength="20" value="${esc(i?.codigo)}" ${ro}></label>
+      <label>Tipo<select name="tipo" ${ro}>${optSel(TIPOS_IMOVEL, i?.tipo, 'Escolha')}</select></label>
+      <label>Título (aparece no site)<input name="titulo" maxlength="80" value="${esc(i?.titulo)}" ${ro}></label>
+      <label>Aluguel (R$)<input name="valorAluguel" inputmode="decimal" required value="${esc(i?.valorAluguel)}" ${ro}></label>
+      <label>Bairro<input name="bairro" required value="${esc(i?.bairro)}" ${ro}></label>
+      <label>Cidade<input name="cidade" required value="${esc(i?.cidade)}" ${ro}></label>
+      <label>Quartos<input name="quartos" inputmode="numeric" value="${esc(i?.quartos ?? '')}" ${ro}></label>
+      <label>Banheiros<input name="banheiros" inputmode="numeric" value="${esc(i?.banheiros ?? '')}" ${ro}></label>
+      <label>Vagas<input name="vagas" inputmode="numeric" value="${esc(i?.vagas ?? '')}" ${ro}></label>
+      <label>Área m²<input name="area" inputmode="decimal" value="${esc(i?.area ?? '')}" ${ro}></label>
+      <label>Condomínio (R$, interno)<input name="condominio" inputmode="decimal" value="${esc(i?.condominio ?? '')}" ${ro}></label>
+      <label>IPTU (R$, interno)<input name="iptu" inputmode="decimal" value="${esc(i?.iptu ?? '')}" ${ro}></label>
+      ${isEquipe() && !novo ? `<label>Situação<select name="status">${Object.entries(STATUS_IMOVEL).map(([k, n]) => `<option value="${k}" ${i.status === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
+    </div>
+    <label>Endereço completo (interno, não vai ao site)<input name="endereco" maxlength="160" value="${esc(i?.endereco)}" ${ro}></label>
+    <label>Descrição (aparece no site)<textarea name="descricao" maxlength="1500" ${ro}>${esc(i?.descricao)}</textarea></label>
+    <label>Diferenciais (separe por vírgula)<input name="diferenciais" value="${esc((i?.diferenciais || []).join(', '))}" ${ro}></label>
+    <label>Fotos (um link https:// por linha, máx. 10)<textarea name="fotos" ${ro}>${esc((i?.fotos || []).join('\n'))}</textarea></label>
+    <label>Observação interna<input name="obsInterna" maxlength="500" value="${esc(i?.obsInterna)}" ${ro}></label>
+    <p class="mut">Dados do proprietário e do inquilino não ficam aqui. Nada além de título, descrição, fotos, bairro, cidade e valor vai para o site.</p>
+    <p id="fi-erro" role="alert" style="color:var(--erro)"></p>
+    ${edita ? `<div class="linha"><button>${novo ? 'Cadastrar imóvel' : 'Salvar'}</button></div>` : ''}</form>
+    ${novo ? '' : `<hr><h3>Site</h3><p>${chipPub(i)} ${pub === 'recusada' && i.publicacao.motivo ? `<span class="mut">Motivo: ${esc(i.publicacao.motivo)}</span>` : ''}</p>
+      <div class="linha">
+      ${edita && !i.arquivado && pub !== 'solicitada' && pub !== 'aprovada' ? `<button class="sec" id="b-sol" ${falta.length ? 'disabled' : ''}>Solicitar publicação</button>` : ''}
+      ${isAdmin() && pub === 'solicitada' ? '<button id="b-apr">Aprovar e publicar</button><button class="perigo" id="b-rec">Recusar</button>' : ''}
+      ${isAdmin() && pub === 'aprovada' ? '<button class="sec" id="b-att">Atualizar vitrine com os dados atuais</button>' : ''}
+      ${isEquipe() && pub === 'aprovada' ? '<button class="perigo" id="b-des">Tirar do site</button>' : ''}
+      </div>${falta.length && edita && !i.arquivado ? `<p class="mut">Para solicitar publicação falta: ${esc(falta.join(', '))}.</p>` : ''}
+      ${isEquipe() ? `<hr><div class="linha">${i.arquivado ? '<button class="sec" id="b-rest">Restaurar imóvel</button>'
+        : '<button class="perigo" id="b-arq">Arquivar imóvel</button>'}${isAdmin() && i.arquivado ? '<button class="perigo" id="b-exc">Excluir definitivamente</button>' : ''}</div>` : ''}`}`, (d) => {
+    const erro = (t) => { $('#fi-erro', d).textContent = t; };
+    $('#fi', d).onsubmit = async (e) => {
+      e.preventDefault();
+      const f = dados(e.target);
+      const { erros, dados: dd } = validarImovel(f);
+      if (erros.length) return erro(erros.join(' '));
+      delete dd.proprietarioId; // proprietário entra no cadastro de proprietários (T3)
+      const agora = serverTimestamp();
+      if (novo) {
+        await addDoc(collection(db, 'imoveis'), { ...dd, status: 'disponivel', emp: EMP_ALUGUEIS, corretorUid: S.user.uid, corretorNome: meuNome(), criadoEm: agora, atualizadoEm: agora })
+          .then(() => { toast('Imóvel cadastrado'); fecharModal(); render(); }).catch(falha);
+        return;
+      }
+      const upd = { ...dd, atualizadoEm: agora };
+      const b = writeBatch(db);
+      if (isEquipe() && f.status) {
+        upd.status = f.status;
+        if (f.status !== 'disponivel' && i.publicacao?.status === 'aprovada') { // saiu de "disponível": sai do site na mesma ação
+          upd.publicacao = { ...i.publicacao, status: 'removida', decididoEm: agora };
+          b.delete(doc(db, 'vitrine', i.id));
+          auditar(b, { acao: 'despublicar', colecao: 'imoveis', docId: i.id, antes: { codigo: i.codigo }, motivo: `situação alterada para ${f.status}` });
+        }
+      }
+      b.update(doc(db, 'imoveis', i.id), upd);
+      await b.commit().then(() => { toast('Imóvel atualizado'); fecharModal(); render(); }).catch(falha);
+    };
+    if (novo) return;
+    const ref = doc(db, 'imoveis', i.id);
+    const fim = (msg) => () => { toast(msg); fecharModal(); render(); };
+    if ($('#b-sol', d)) $('#b-sol', d).onclick = () => abrirModal(`<h2>Solicitar publicação de ${esc(i.codigo)}</h2>
+      <p>O administrador vai revisar antes de publicar. Aparecem no site: título, descrição, fotos, bairro, cidade e valor. O endereço completo, proprietário e demais dados não aparecem.</p>
+      <form id="fsol"><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="aut" required style="width:auto;margin-top:4px">
+        <span>Confirmo que tenho autorização do proprietário para divulgar este imóvel e suas fotos.</span></label><div class="linha"><button>Enviar para aprovação</button></div></form>`, (dlg) => {
+      $('#fsol', dlg).onsubmit = async (ev) => {
+        ev.preventDefault();
+        const b = writeBatch(db);
+        b.update(ref, { publicacao: { status: 'solicitada', autorizacaoFotos: true, solicitadoPor: S.user.uid, solicitadoEm: serverTimestamp() }, atualizadoEm: serverTimestamp() });
+        auditar(b, { acao: 'solicitar_publicacao', colecao: 'imoveis', docId: i.id, antes: { autorizacaoFotos: true, codigo: i.codigo } });
+        await b.commit().then(fim('Publicação solicitada')).catch(falha);
+      };
+    });
+    const publicar = async (msgOk) => {
+      const b = writeBatch(db);
+      b.set(doc(db, 'vitrine', i.id), vitrineDoImovel(i, serverTimestamp()));
+      b.update(ref, { publicacao: { ...i.publicacao, status: 'aprovada', decididoPor: S.user.uid, decididoEm: serverTimestamp() }, atualizadoEm: serverTimestamp() });
+      auditar(b, { acao: 'publicar', colecao: 'imoveis', docId: i.id, antes: { codigo: i.codigo } });
+      await b.commit().then(fim(msgOk)).catch(falha);
+    };
+    if ($('#b-apr', d)) $('#b-apr', d).onclick = () => {
+      if (faltaParaPublicar(i).length) return toast('Cadastro incompleto para publicar.', true);
+      publicar('Imóvel publicado no site');
+    };
+    if ($('#b-att', d)) $('#b-att', d).onclick = () => publicar('Vitrine atualizada');
+    if ($('#b-rec', d)) $('#b-rec', d).onclick = async () => {
+      const r = await confirmar({ titulo: `Recusar a publicação de ${i.codigo}?`, botao: 'Recusar', motivo: 'obrigatorio' });
+      if (!r) return;
+      const b = writeBatch(db);
+      b.update(ref, { publicacao: { ...i.publicacao, status: 'recusada', motivo: r.motivo, decididoPor: S.user.uid, decididoEm: serverTimestamp() }, atualizadoEm: serverTimestamp() });
+      auditar(b, { acao: 'recusar_publicacao', colecao: 'imoveis', docId: i.id, antes: { codigo: i.codigo }, motivo: r.motivo });
+      await b.commit().then(() => { toast('Publicação recusada'); render(); }).catch(falha);
+    };
+    if ($('#b-des', d)) $('#b-des', d).onclick = async () => {
+      const r = await confirmar({ titulo: `Tirar ${i.codigo} do site?`, botao: 'Tirar do site', motivo: 'opcional' });
+      if (!r) return;
+      const b = writeBatch(db);
+      b.delete(doc(db, 'vitrine', i.id));
+      b.update(ref, { publicacao: { ...i.publicacao, status: 'removida', decididoEm: serverTimestamp() }, atualizadoEm: serverTimestamp() });
+      auditar(b, { acao: 'despublicar', colecao: 'imoveis', docId: i.id, antes: { codigo: i.codigo }, motivo: r.motivo });
+      await b.commit().then(() => { toast('Imóvel tirado do site'); render(); }).catch(falha);
+    };
+    if ($('#b-arq', d)) $('#b-arq', d).onclick = async () => {
+      const r = await confirmar({ titulo: `Arquivar ${i.codigo}?`, texto: 'O imóvel sai das listas e do site. Dá para restaurar em "Ver arquivados".', botao: 'Arquivar', motivo: 'obrigatorio' });
+      if (!r) return;
+      const b = writeBatch(db);
+      const upd = { status: 'inativo', arquivado: true, arquivadoPor: S.user.uid, arquivadoEm: serverTimestamp(), arquivadoMotivo: r.motivo, atualizadoEm: serverTimestamp() };
+      if (i.publicacao?.status === 'aprovada') { upd.publicacao = { ...i.publicacao, status: 'removida', decididoEm: serverTimestamp() }; b.delete(doc(db, 'vitrine', i.id)); }
+      b.update(ref, upd);
+      auditar(b, { acao: 'arquivar', colecao: 'imoveis', docId: i.id, antes: { status: i.status, codigo: i.codigo }, motivo: r.motivo });
+      await b.commit().then(fim('Imóvel arquivado')).catch(falha);
+    };
+    if ($('#b-rest', d)) $('#b-rest', d).onclick = async () => {
+      const b = writeBatch(db);
+      b.update(ref, { status: 'disponivel', arquivado: false, arquivadoPor: null, arquivadoEm: null, arquivadoMotivo: '', atualizadoEm: serverTimestamp() });
+      auditar(b, { acao: 'restaurar', colecao: 'imoveis', docId: i.id, antes: { codigo: i.codigo } });
+      await b.commit().then(fim('Imóvel restaurado')).catch(falha);
+    };
+    if ($('#b-exc', d)) $('#b-exc', d).onclick = async () => {
+      const r = await confirmar({ titulo: `Excluir ${i.codigo} definitivamente?`, texto: 'Não dá para desfazer. Faça o backup em Admin antes.', botao: 'Excluir', digitar: i.codigo, motivo: 'obrigatorio' });
+      if (!r) return;
+      const b = writeBatch(db);
+      b.delete(ref);
+      auditar(b, { acao: 'exclusao_definitiva', colecao: 'imoveis', docId: i.id, antes: { codigo: i.codigo }, motivo: r.motivo });
+      await b.commit().then(fim('Imóvel excluído')).catch(falha);
+    };
+  });
+}
+
 VIEWS.agenda = async (v) => {
   const ev = (await lista('agenda')).sort((a, b) => `${a.data}${a.hora}`.localeCompare(`${b.data}${b.hora}`));
   v.innerHTML = `<div class="card"><h2>Novo compromisso</h2><form id="fa"><div class="grid">

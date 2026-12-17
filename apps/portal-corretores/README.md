@@ -135,3 +135,13 @@ Backup: **Admin > Backup e auditoria > Baixar backup (JSON)** gera um arquivo co
 
 - Lista atual: Instagram (orgânico), Instagram (tráfego pago), OLX, Indicação, Site, Outros. Valores antigos (Instagram, Orgânico, Tráfego pago) são convertidos na tela e nas importações por `origemAtual` (`public/crm.js`), então nada se perde mesmo antes da migração.
 - Migração dos dados: `tools/migrar-origens.mjs` (simulação na PR, real no merge para `main` quando `dados/migracoes/origens-2026-12-11.json` muda). Só altera o campo `origem` dos leads com valor antigo, troca a lista padrão antiga em `config/crm` pela nova e confere as contagens antes/depois. Lista personalizada pelo Admin não é sobrescrita.
+
+## Módulo de Aluguéis (MVP: T1, T2, S1, S2)
+
+Plano: `planos/modulo-alugueis-v1.md`. Decisões adotadas (recomendações do plano): administração completa (D1), documentos fora do portal (D3, só link da pasta segura), baixa manual de cobrança (D4), subdomínio (D7), site com aluguéis + lotes (D8), começar no plano gratuito (D10).
+
+- **Aba Aluguéis:** visível para equipe/admin e para corretor com a parceria `alugueis-imoveis`. Parceiro vê os imóveis disponíveis e os que captou; equipe e admin veem tudo. Arquivar sempre deixa o imóvel `inativo` (assim ele nunca aparece ao parceiro).
+- **Coleções e acesso (`firestore.rules`, 15 testes novos):** `imoveis` (regra acima), `proprietarios` (só equipe/admin), `inquilinos` e `contratos` (equipe/admin e o corretor do contrato), `contratos/{id}/cobrancas` (equipe cria e marca pago; só admin estorna; ninguém apaga), `vitrine` (leitura pública, só o admin cria, equipe retira) e `leadsSite` (público só cria, com consentimento e campos validados; leitura da equipe).
+- **Publicação no site:** captador/equipe **solicitam** (checkbox obrigatório de autorização do proprietário, registrada na auditoria); só o **admin aprova**, o que copia para `vitrine/{id}` apenas `VITRINE_CAMPOS` (`public/alugueis.js`, espelhado nas regras): nunca proprietário, endereço completo, condomínio/IPTU, captador ou situação interna. Arquivar ou mudar a situação para fora de "disponível" tira do site na mesma ação. Teste garante que nenhum campo interno vaza.
+- **Ainda não feito:** T3 proprietários/inquilinos (tela), T4 contratos, T5 conversão de lead, T6–T8 cobranças e repasse, T9 exclusão LGPD, S3 site público, S4 caixa "Novos do site" + App Check, S5 SEO estático. As regras de contratos/cobranças/leadsSite já estão prontas e testadas.
+- **Depende de decisão do jurídico:** texto da Política de Privacidade e do consentimento do formulário do site.

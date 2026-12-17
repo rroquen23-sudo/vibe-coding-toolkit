@@ -14,6 +14,10 @@ service cloud.firestore {
     function isEquipe() {
       return signed() && exists(perfilPath()) && perfil().role in ['equipe', 'admin'] && perfil().ativo == true;
     }
+    // Parceria de Aluguéis/Imóveis: corretor aprovado com `alugueis-imoveis` nas parcerias do próprio perfil.
+    function temAlugueis() {
+      return isCorretor() && perfil().get('parcerias', []).hasAny(['alugueis-imoveis']);
+    }
     function uid() { return request.auth.uid; }
     function criaPraSi() { return request.resource.data.corretorUid == uid(); }
     function ehDono() { return resource.data.corretorUid == uid(); }
@@ -60,12 +64,13 @@ service cloud.firestore {
       // Equipe e admin registram qualquer ação. Corretor parceiro só registra o que faz nos próprios itens
       // (cancelar reserva, excluir compromisso/pré-cadastro); nunca arquivar/excluir lead, estorno etc.
       allow create: if (isEquipe() || (isCorretor() && request.resource.data.acao in ['cancelamento', 'exclusao']
-          && request.resource.data.colecao in ['reservas', 'agenda', 'precadastros']))
+          && request.resource.data.colecao in ['reservas', 'agenda', 'precadastros'])
+          || (temAlugueis() && request.resource.data.acao == 'solicitar_publicacao' && request.resource.data.colecao == 'imoveis'))
         && request.resource.data.uid == uid()
         && request.resource.data.keys().hasOnly(['acao', 'colecao', 'docId', 'uid', 'nome', 'em', 'antes', 'motivo', 'protocolo'])
         && request.resource.data.keys().hasAll(['acao', 'colecao', 'docId', 'uid', 'em'])
         && request.resource.data.acao in ['arquivar', 'restaurar', 'exclusao', 'exclusao_definitiva', 'anonimizacao',
-          'cancelamento', 'estorno', 'recusa', 'desativacao']
+          'cancelamento', 'estorno', 'recusa', 'desativacao', 'solicitar_publicacao', 'publicar', 'despublicar', 'recusar_publicacao']
         && request.resource.data.em == request.time;
       allow update, delete: if false;
     }
@@ -143,6 +148,98 @@ service cloud.firestore {
       allow read, delete: if isAdmin() || (isCorretor() && ehDono());
       allow update: if (isAdmin() || (isCorretor() && ehDono())) && donoNaoMuda();
       allow create: if isCorretor() && criaPraSi();
+    }
+
+    // ---------- Aluguéis (MVP) ----------
+    // Corretor parceiro de aluguéis vê imóveis disponíveis e os que ele captou; equipe e admin veem tudo.
+    // Proprietários: só equipe/admin. Inquilinos e contratos: equipe/admin e o corretor do próprio contrato.
+    // Publicação no site: o corretor só SOLICITA; quem publica (cria a vitrine) é o admin.
+    function campoImovelOk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['codigo', 'titulo', 'tipo', 'endereco', 'bairro', 'cidade', 'descricao', 'obsInterna', 'quartos', 'banheiros',
+          'vagas', 'area', 'valorAluguel', 'condominio', 'iptu', 'diferenciais', 'fotos', 'proprietarioId', 'status', 'emp', 'corretorUid',
+          'corretorNome', 'publicacao', 'arquivado', 'arquivadoPor', 'arquivadoEm', 'arquivadoMotivo', 'criadoEm', 'atualizadoEm'])
+        && d.codigo is string && d.codigo.size() > 0 && d.codigo.size() <= 20
+        && d.tipo in ['Casa', 'Apartamento', 'Kitnet', 'Sala comercial', 'Terreno', 'Outro']
+        && d.status in ['disponivel', 'reservado', 'alugado', 'inativo']
+        && d.emp == 'alugueis-imoveis'
+        // Arquivado sempre fica 'inativo': assim o corretor parceiro nunca vê nem lista imóvel arquivado.
+        && (d.get('arquivado', false) != true || d.status == 'inativo')
+        && d.valorAluguel is number && d.valorAluguel > 0
+        && (!('fotos' in d) || (d.fotos is list && d.fotos.size() <= 10))
+        && (!('descricao' in d) || d.descricao.size() <= 1500);
+    }
+    // `publicacao` muda só pelo fluxo: solicitar (equipe ou captador) ou decidir (admin).
+    function publicacaoValida() {
+      let mudou = request.resource.data.diff(resource.data).affectedKeys().hasAny(['publicacao']);
+      return !mudou || isAdmin()
+        || (isEquipe() && request.resource.data.publicacao.status == 'removida')
+        || (request.resource.data.publicacao.status == 'solicitada' && request.resource.data.publicacao.autorizacaoFotos == true
+            && request.resource.data.status == 'disponivel');
+    }
+    match /imoveis/{id} {
+      allow read: if isEquipe()
+        || (temAlugueis() && (resource.data.status == 'disponivel' || ehDono()));
+      allow create: if (isEquipe() || temAlugueis()) && criaPraSi() && campoImovelOk() && request.resource.data.status == 'disponivel'
+        && !('publicacao' in request.resource.data) && !('arquivado' in request.resource.data);
+      allow update: if campoImovelOk() && donoNaoMuda() && arquivamentoValido() && publicacaoValida()
+        && (isEquipe() || (temAlugueis() && ehDono() && resource.data.get('arquivado', false) != true
+          // Captador não arquiva, não troca o dono nem mexe no status (alugar/reservar passa pelo contrato).
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['arquivado', 'arquivadoPor', 'arquivadoEm', 'arquivadoMotivo', 'status', 'proprietarioId'])));
+      allow delete: if isAdmin() && resource.data.get('arquivado', false) == true;
+    }
+    match /proprietarios/{id} {
+      allow read, create, update: if isEquipe();
+      allow delete: if isAdmin() && resource.data.get('arquivado', false) == true;
+    }
+    match /inquilinos/{id} {
+      allow read: if isEquipe() || (temAlugueis() && ehDono());
+      allow create: if isEquipe() || (temAlugueis() && criaPraSi());
+      allow update: if (isEquipe() || (temAlugueis() && ehDono())) && donoNaoMuda()
+        && (isEquipe() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['arquivado', 'arquivadoPor', 'arquivadoEm', 'arquivadoMotivo']));
+      allow delete: if isAdmin() && resource.data.get('arquivado', false) == true
+        && !exists(/databases/$(db)/documents/contratos/$(resource.data.get('contratoAtivoId', '_')));
+    }
+    // Contratos e cobranças não se apagam (guarda legal e fiscal).
+    match /contratos/{id} {
+      allow read: if isEquipe() || (temAlugueis() && ehDono());
+      allow create, update: if isEquipe();
+      allow delete: if false;
+      match /cobrancas/{cid} {
+        allow read: if isEquipe() || (temAlugueis() && get(/databases/$(db)/documents/contratos/$(id)).data.corretorUid == uid());
+        // Equipe cria e marca pago; só o admin estorna (paga -> outro status) e ninguém apaga.
+        allow create: if isEquipe();
+        allow update: if isAdmin() || (isEquipe() && resource.data.status != 'paga');
+        allow delete: if false;
+      }
+    }
+
+    // ---------- Site público ----------
+    // Vitrine: leitura aberta (cópia sanitizada), criação/edição só do admin, retirada pela equipe.
+    match /vitrine/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['codigo', 'titulo', 'tipo', 'bairro', 'cidade', 'descricao', 'fotos', 'area', 'quartos',
+          'banheiros', 'vagas', 'valorAluguel', 'diferenciais', 'disponivel', 'publicadoEm'])
+        && request.resource.data.keys().hasAll(['codigo', 'titulo', 'tipo', 'bairro', 'cidade', 'fotos', 'disponivel']);
+      allow delete: if isEquipe();
+    }
+    // Leads do formulário do site: o público só cria (com consentimento e campos validados); equipe lê.
+    match /leadsSite/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['nome', 'telefone', 'email', 'interesse', 'mensagem', 'consentimento', 'criadoEm'])
+        && request.resource.data.keys().hasAll(['nome', 'telefone', 'consentimento', 'criadoEm'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() >= 2 && request.resource.data.nome.size() <= 80
+        && request.resource.data.telefone is string && request.resource.data.telefone.matches('^[0-9+() -]{8,20}$')
+        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 120))
+        && (!('interesse' in request.resource.data) || (request.resource.data.interesse is string && request.resource.data.interesse.size() <= 120))
+        && (!('mensagem' in request.resource.data) || (request.resource.data.mensagem is string && request.resource.data.mensagem.size() <= 1000))
+        && request.resource.data.consentimento is map
+        && request.resource.data.consentimento.keys().hasOnly(['aceito', 'texto', 'versao'])
+        && request.resource.data.consentimento.aceito == true
+        && request.resource.data.consentimento.texto is string && request.resource.data.consentimento.texto.size() <= 600
+        && request.resource.data.criadoEm == request.time;
+      allow read: if isEquipe();
+      allow update, delete: if isAdmin();
     }
   }
 }
