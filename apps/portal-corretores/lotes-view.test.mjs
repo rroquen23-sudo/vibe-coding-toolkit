@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EMP_PADRAO } from './public/regras.js';
-import { esc, lotesVisiveis, parcelasLote, cardLote, rodapeReajuste } from './public/lotes-view.js';
+import { esc, lotesVisiveis, parcelasLote, cardLote, rodapeReajuste, lerTabelaVendas } from './public/lotes-view.js';
 
 const pp = EMP_PADRAO['paraiso-prime'];
 const lotes = [
@@ -129,4 +129,14 @@ test('mapa do Águas do Vale: 1.080 lotes únicos em 3 plantas, iguais aos do me
   const svg = svgMapa([{ id: 'x', quadra: 'A9', lote: '1', status: 'disponivel' }], 'u', 'aguas-do-vale');
   assert.equal(svg.match(/<svg/g).length, 3);
   assert.equal(svg.match(/data-id="x"/g).length, 1);
+});
+
+test('linha marcada RESERVADO entra como reservado, sem dono (corretor não libera)', async () => {
+  const { planejarTabela } = await import('./public/mapa.js');
+  const linha = ['B8', '1', '192,5', '363,64', '70000', '7000', '63000', '1333', '1120', '1600', '808', '690', '1420', '654', '536', '1420', 'RESERVADO'].join('\t');
+  const [l] = lerTabelaVendas(linha);
+  assert.equal(l.reservado, true);
+  const { ops } = planejarTabela([l], [], { emp: 'aguas-do-vale', marcarAusentes: false });
+  assert.equal(ops[0][1].status, 'reservado');
+  assert.equal(ops[0][1].reservaPor, undefined);
 });

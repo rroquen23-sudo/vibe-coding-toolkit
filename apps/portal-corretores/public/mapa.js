@@ -132,6 +132,7 @@ export function planejarTabela(linhas, atuais, { emp = 'paraiso-prime', marcarAu
     const novo = { emp, quadra: l.quadra, lote: atual?.lote ?? l.lote, area: l.area, preco: l.preco, tabela: l.tabela };
     if (reservado(k)) resumo.reservasMantidas++;
     else if (atual?.status === 'vendido') resumo.vendidosMantidos++;
+    else if (l.reservado) { novo.status = 'reservado'; resumo.reservasMantidas++; }
     else { novo.status = 'disponivel'; resumo.disponiveis++; }
     ops.push([atual?.id || idLote(emp, l.quadra, l.lote), novo]);
   }
