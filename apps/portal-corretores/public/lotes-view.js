@@ -50,11 +50,12 @@ export const rodapeReajuste = (cfg) => esc(cfg.notaReajuste || '');
 
 // Linhas coladas da planilha "TABELA GERAL" (Excel/Sheets): QUADRA, LOTE, M², VL UNIT, VL TOTAL, ENTRADA, FINANCIAMENTO,
 // 60m sem anuais, 60m com anuais, valor anual 60m, 120m sem/com anuais e anual, 180m sem/com anuais e anual.
-// Cabeçalhos e linhas sem lote numérico são ignorados.
+// Coluna extra opcional no fim com RESERVADO marca o lote como reservado. Cabeçalhos e linhas sem lote numérico são ignorados.
 export function lerTabelaVendas(texto) {
   return String(texto || '').split(/\r?\n/).map((linha) => linha.split(/\t|;/).map((x) => x.trim()))
     .filter((f) => f[0] && /^\d+$/.test(f[1] || '') && num(f[4]) > 0)
     .map((f) => ({
+      ...(/^reservado$/i.test(f[16] || '') ? { reservado: true } : {}),
       quadra: f[0].toUpperCase(), lote: String(parseInt(f[1], 10)), area: num(f[2]), preco: Math.round(num(f[4]) * 100) / 100,
       tabela: {
         entrada: Math.round(num(f[5]) * 100) / 100,
