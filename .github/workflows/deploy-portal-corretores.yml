@@ -41,7 +41,7 @@ jobs:
           node-version: "24"
       - name: Business rule and view tests
         working-directory: ${{ env.APP_DIR }}
-        run: node --test regras.test.mjs lotes-view.test.mjs simulador.test.mjs crm.test.mjs medidas.test.mjs tools/tabela-cripto.test.mjs
+        run: node --test regras.test.mjs lotes-view.test.mjs simulador.test.mjs crm.test.mjs medidas.test.mjs tools/tabela-cripto.test.mjs tools/migrar-acesso.test.mjs
       - name: Firestore rules tests (emulator; Java is preinstalled on ubuntu-latest)
         working-directory: ${{ env.APP_DIR }}/rules-tests
         run: |
@@ -91,6 +91,11 @@ jobs:
           umask 077
           printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Grant current brokers access before the new rules (one-time, backs up first)
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AGUASDOVALE_PORTAL }}
+        run: node tools/migrar-acesso.mjs
       - name: Deploy hosting and Firestore rules
         working-directory: ${{ env.APP_DIR }}
         run: npx --yes firebase-tools@13 deploy --only hosting,firestore:rules --project "$FIREBASE_PROJECT" --non-interactive
@@ -124,6 +129,7 @@ jobs:
             if git diff --name-only --diff-filter=AMR "$BASE" "$GITHUB_SHA" -- "$APP_DIR/dados/tabela-$emp.enc.json" | grep -q .; then tables="$tables $emp"; fi
           done
           echo "tables=$tables" >> "$GITHUB_OUTPUT"
+          if git diff --name-only "$BASE" "$GITHUB_SHA" -- "$APP_DIR/tools/migrar-acesso.mjs" | grep -q .; then echo "acesso=true" >> "$GITHUB_OUTPUT"; fi
           if git diff --name-only "$BASE" "$GITHUB_SHA" -- "$APP_DIR/dados/medidas-paraiso-prime.json" | grep -q .; then echo "medidas=true" >> "$GITHUB_OUTPUT"; fi
           if git diff --name-only "$BASE" "$GITHUB_SHA" -- "$APP_DIR/dados/migracoes/origens-2026-12-11.json" | grep -q .; then echo "origens=true" >> "$GITHUB_OUTPUT"; fi
       - name: Import sales table (simulated on PRs, real on main)
@@ -135,6 +141,12 @@ jobs:
           MODE: ${{ github.event_name == 'pull_request' && '--simular' || '' }}
         run: |
           for emp in $TABLES; do node tools/importar-tabela.mjs "$emp" $MODE; done
+      - name: Simulate broker access migration (PRs only; the real run is in the live job)
+        if: steps.changed.outputs.acesso == 'true' && github.event_name == 'pull_request'
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AGUASDOVALE_PORTAL }}
+        run: node tools/migrar-acesso.mjs --simular
       - name: Apply lot measurements (simulated on PRs, real on main)
         if: steps.changed.outputs.medidas == 'true'
         working-directory: ${{ env.APP_DIR }}

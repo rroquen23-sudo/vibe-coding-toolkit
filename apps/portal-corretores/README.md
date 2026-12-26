@@ -23,6 +23,12 @@ User-facing guide below is in Portuguese because the operators are Brazilian.
   - editar as regras de cada empreendimento.
 - Segurança: `firestore.rules` garante no servidor que cada corretor só vê os próprios leads, vendas e reservas, e que só o admin altera preços e aprova vendas.
 
+## Acesso por empreendimento
+
+- Lotes, preços, reservas, propostas e vendas só funcionam para o empreendimento liberado em `users.empsLiberados` (só o admin altera). `parcerias` é apenas o pedido do corretor. Equipe e admin veem tudo.
+- Admin > Usuários do portal: marque as caixas "Acesso liberado". Ao aprovar, é liberado o que o corretor pediu e já está visível aos corretores.
+- No primeiro deploy, `tools/migrar-acesso.mjs` copia `users`, `lotes`, `empreendimentos` e `config` para `backups/` (nenhum cliente lê) e libera o Paraíso Prime para os corretores já ativos. Apague essa cópia depois de 90 dias (contém dados pessoais).
+
 ## Colocar no ar (uma vez, cerca de 30 min)
 
 1. **Criar o projeto:** acesse console.firebase.google.com, clique em **Adicionar projeto** e use o nome `aguasdovale-portal`. Desative o Analytics. O plano continua **Spark (grátis)**.

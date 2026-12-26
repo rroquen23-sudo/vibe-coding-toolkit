@@ -196,9 +196,15 @@ onAuthStateChanged(auth, async (user) => {
 
 // ---------- estrutura ----------
 async function carregarEmps() {
-  const snap = await getDocs(collection(db, 'empreendimentos'));
   S.emps = {};
-  snap.forEach((d) => (S.emps[d.id] = d.data()));
+  // Equipe/admin veem todos; o corretor lê só o que o admin liberou (as regras negam a listagem geral).
+  if (isEquipe()) (await getDocs(collection(db, 'empreendimentos'))).forEach((d) => (S.emps[d.id] = d.data()));
+  else {
+    for (const id of S.perfil.empsLiberados || []) {
+      const d = await getDoc(doc(db, 'empreendimentos', id));
+      if (d.exists()) S.emps[id] = d.data();
+    }
+  }
   const ativos = Object.keys(S.emps).filter((k) => S.emps[k].ativo || isAdmin());
   const salvo = localStorage.getItem('emp');
   S.empId = ativos.includes(salvo) ? salvo : ativos.includes('paraiso-prime') ? 'paraiso-prime' : ativos[0] || null;
@@ -261,7 +267,7 @@ function render() {
   const v = $('#view');
   if (!v) return;
   if (!S.empId && S.tab !== 'admin') {
-    v.innerHTML = '<div class="card">Nenhum empreendimento ativo ainda.</div>';
+    v.innerHTML = '<div class="card">Nenhum empreendimento liberado para o seu usuário ainda. Fale com o administrador.</div>';
     return;
   }
   Promise.resolve(VIEWS[S.tab](v)).catch(falha);
@@ -1041,9 +1047,11 @@ VIEWS.admin = async (v) => {
     <h3>Corretores no rodízio de ${esc(c.nome)}</h3>
     ${corretores.map((u) => `<label><input type="checkbox" style="width:auto" data-rod="${u.id}" ${fila.includes(u.id) ? 'checked' : ''}> ${esc(u.nome || u.email)}</label>`).join('') || '<p class="mut">Nenhum corretor ativo.</p>'}
   </div>
-  <div class="card"><h2>Usuários do portal</h2><p class="mut">"Equipe interna" vê o CRM; "Corretor parceiro" não. Aprovar dá acesso como corretor parceiro.</p><div class="tab-wrap"><table><tr><th>Nome</th><th>Contato</th><th>CRECI</th><th>Parceria</th><th>Situação</th><th></th></tr>
+  <div class="card"><h2>Usuários do portal</h2><p class="mut">"Equipe interna" vê o CRM; "Corretor parceiro" não. Aprovar dá acesso como corretor parceiro.</p><div class="tab-wrap"><table><tr><th>Nome</th><th>Contato</th><th>CRECI</th><th>Pediu parceria</th><th>Acesso liberado</th><th>Situação</th><th></th></tr>
     ${users.map((u) => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}<div class="mut">${esc(u.telefone)}</div></td><td>${esc(u.creci)}</td>
       <td>${(u.parcerias || []).map((p) => esc(nomeParceria(p))).join('<br>') || '<span class="mut">—</span>'}</td>
+      <td>${['equipe', 'admin'].includes(u.role) ? '<span class="mut">todos (equipe)</span>' : u.role === 'pendente' ? '<span class="mut">—</span>'
+        : PARCERIAS.map(([k, n]) => `<label><input type="checkbox" style="width:auto" data-acesso="${u.id}" value="${k}" ${(u.empsLiberados || []).includes(k) ? 'checked' : ''}> ${n}</label>`).join('')}</td>
       <td>${u.role === 'pendente' ? '<span class="tag reservado">pendente</span>' : !u.ativo ? '<span class="tag vendido">inativo</span>'
         : u.id === S.user.uid ? '<span class="tag disponivel">administrador</span>' : `<select data-papel="${u.id}" aria-label="Papel">${PAPEIS.map(([k, n]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`}</td>
       <td>${u.id === S.user.uid ? '' : u.ativo ? `<button class="perigo" data-off="${u.id}">Desativar</button>` : `<button data-on="${u.id}">Aprovar</button>`}</td></tr>`).join('')}
@@ -1090,7 +1098,16 @@ VIEWS.admin = async (v) => {
     await b.commit().catch(falha);
     await carregarEmps(); shell();
   };
-  on('[data-on]', (b) => updateDoc(doc(db, 'users', b.dataset.on), { role: 'corretor', ativo: true }).then(sincronizarTodos).then(render));
+  // Aprovar libera o que foi pedido e já está visível aos corretores; o admin ajusta nas caixas "Acesso liberado".
+  on('[data-on]', (b) => {
+    const u = users.find((x) => x.id === b.dataset.on);
+    const empsLiberados = u.empsLiberados || (u.parcerias || []).filter((p) => S.emps[p]?.ativo);
+    return updateDoc(doc(db, 'users', u.id), { role: 'corretor', ativo: true, empsLiberados }).then(sincronizarTodos).then(render);
+  });
+  v.querySelectorAll('[data-acesso]').forEach((cb) => (cb.onchange = () => {
+    const empsLiberados = [...v.querySelectorAll(`[data-acesso="${cb.dataset.acesso}"]:checked`)].map((x) => x.value);
+    updateDoc(doc(db, 'users', cb.dataset.acesso), { empsLiberados }).then(() => toast('Acesso atualizado')).catch(falha);
+  }));
   v.querySelectorAll('[data-papel]').forEach((sel) => (sel.onchange = () => updateDoc(doc(db, 'users', sel.dataset.papel), { role: sel.value })
     .then(sincronizarTodos).then(() => toast(`Papel alterado para ${PAPEIS.find(([k]) => k === sel.value)[1]}`)).catch(falha)));
   on('[data-off]', (b) => confirm('Desativar este acesso?') ? updateDoc(doc(db, 'users', b.dataset.off), { ativo: false }).then(sincronizarTodos).then(render) : Promise.resolve());
