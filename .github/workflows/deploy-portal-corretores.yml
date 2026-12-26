@@ -2,7 +2,7 @@ name: Deploy broker portal
 
 # Pull request touching the portal -> tests + Firebase Hosting preview channel (link posted on the PR).
 # Merge to main (or manual run) -> tests + live deploy of hosting and Firestore rules.
-# Encrypted sales table (apps/portal-corretores/dados/*.enc.json) changed -> PR: simulated import; main: real import.
+# Encrypted sales table (apps/portal-corretores/dados/tabela-<development>.enc.json) changed -> PR: simulated import; main: real import.
 # Requires the repository secret FIREBASE_SERVICE_ACCOUNT_AGUASDOVALE_PORTAL (service account JSON).
 
 on:
@@ -119,16 +119,22 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if git diff --name-only "$BASE" "$GITHUB_SHA" -- "$APP_DIR/dados/tabela-paraiso-prime.enc.json" | grep -q .; then echo "table=true" >> "$GITHUB_OUTPUT"; fi
+          tables=""
+          for emp in paraiso-prime aguas-do-vale; do
+            if git diff --name-only --diff-filter=AMR "$BASE" "$GITHUB_SHA" -- "$APP_DIR/dados/tabela-$emp.enc.json" | grep -q .; then tables="$tables $emp"; fi
+          done
+          echo "tables=$tables" >> "$GITHUB_OUTPUT"
           if git diff --name-only "$BASE" "$GITHUB_SHA" -- "$APP_DIR/dados/medidas-paraiso-prime.json" | grep -q .; then echo "medidas=true" >> "$GITHUB_OUTPUT"; fi
           if git diff --name-only "$BASE" "$GITHUB_SHA" -- "$APP_DIR/dados/migracoes/origens-2026-12-11.json" | grep -q .; then echo "origens=true" >> "$GITHUB_OUTPUT"; fi
       - name: Import sales table (simulated on PRs, real on main)
-        if: steps.changed.outputs.table == 'true'
+        if: steps.changed.outputs.tables != ''
         working-directory: ${{ env.APP_DIR }}
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AGUASDOVALE_PORTAL }}
+          TABLES: ${{ steps.changed.outputs.tables }}
           MODE: ${{ github.event_name == 'pull_request' && '--simular' || '' }}
-        run: node tools/importar-tabela.mjs $MODE
+        run: |
+          for emp in $TABLES; do node tools/importar-tabela.mjs "$emp" $MODE; done
       - name: Apply lot measurements (simulated on PRs, real on main)
         if: steps.changed.outputs.medidas == 'true'
         working-directory: ${{ env.APP_DIR }}

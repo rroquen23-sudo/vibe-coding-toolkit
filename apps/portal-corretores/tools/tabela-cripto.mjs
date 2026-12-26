@@ -3,6 +3,13 @@
 // conta de serviço de deploy. Só quem tem a chave privada da conta (o GitHub Actions, pelo secret) abre.
 import { createCipheriv, createDecipheriv, createPublicKey, privateDecrypt, publicEncrypt, randomBytes, constants } from 'node:crypto';
 
+// Empreendimentos com tabela oficial cifrada em dados/. Outro condomínio: incluir aqui e no workflow de deploy.
+export const EMPS_TABELA = ['paraiso-prime', 'aguas-do-vale'];
+export function arquivoTabela(emp) {
+  if (!EMPS_TABELA.includes(emp)) throw new Error(`Empreendimento sem tabela oficial: ${emp}. Use ${EMPS_TABELA.join(' ou ')}.`);
+  return `tabela-${emp}.enc.json`;
+}
+
 export function cifrar(texto, certificados, meta = {}) {
   const chave = randomBytes(32);
   const iv = randomBytes(12);
