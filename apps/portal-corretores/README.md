@@ -88,6 +88,8 @@ O código já está pronto e fica **desligado** até a chave ser preenchida. Pas
 4. Em App Check > **APIs** > Cloud Firestore, acompanhe as **métricas** por alguns dias: as requisições devem aparecer como "verificadas".
 5. Só depois de tudo verificado, clique em **Aplicar** (enforce) no Firestore. Antes disso nada é bloqueado.
 
+Cada empreendimento tem o próprio arquivo (`dados/tabela-<empreendimento>.enc.json`): `node tools/cifrar-tabela.mjs tabela.tsv "dd/mm/aaaa" aguas-do-vale`. Não carregue preços do Águas do Vale antes da trava de acesso por empreendimento.
+
 O importador (`tools/importar-tabela.mjs`) usa conta de serviço e não passa pelo App Check.
 
 ## Privacidade (LGPD)

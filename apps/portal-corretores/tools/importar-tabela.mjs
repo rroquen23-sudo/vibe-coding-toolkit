@@ -1,19 +1,21 @@
-// Importa a tabela oficial do Paraíso Prime no Firestore (roda no GitHub Actions).
-// Uso: FIREBASE_SA='<json da conta de serviço>' node tools/importar-tabela.mjs [--simular]
+// Importa a tabela oficial de um empreendimento no Firestore (roda no GitHub Actions).
+// Uso: FIREBASE_SA='<json da conta de serviço>' node tools/importar-tabela.mjs [empreendimento] [--simular]
 // O log mostra só quantidades: nunca preços, nomes ou dados de cliente.
 import { readFileSync } from 'node:fs';
 import { createSign } from 'node:crypto';
 import { lerTabelaVendas } from '../public/lotes-view.js';
 import { planejarTabela } from '../public/mapa.js';
-import { decifrar } from './tabela-cripto.mjs';
+import { decifrar, arquivoTabela } from './tabela-cripto.mjs';
 
 const simular = process.argv.includes('--simular');
+const emp = process.argv.slice(2).find((a) => !a.startsWith('--')) || 'paraiso-prime';
 const sa = JSON.parse(process.env.FIREBASE_SA || '{}');
 if (!sa.private_key) throw new Error('FIREBASE_SA ausente.');
 const projeto = sa.project_id;
 const base = `https://firestore.googleapis.com/v1/projects/${projeto}/databases/(default)/documents`;
 
-const arquivo = JSON.parse(readFileSync(new URL('../dados/tabela-paraiso-prime.enc.json', import.meta.url), 'utf8'));
+const arquivo = JSON.parse(readFileSync(new URL(`../dados/${arquivoTabela(emp)}`, import.meta.url), 'utf8'));
+if (arquivo.empreendimento && arquivo.empreendimento !== emp) throw new Error(`O arquivo é de ${arquivo.empreendimento}, não de ${emp}.`);
 const linhas = lerTabelaVendas(decifrar(arquivo, sa.private_key_id, sa.private_key));
 
 const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
@@ -46,13 +48,13 @@ async function api(caminho, corpo) {
 
 const resp = await api(':runQuery', { structuredQuery: {
   from: [{ collectionId: 'lotes' }],
-  where: { fieldFilter: { field: { fieldPath: 'emp' }, op: 'EQUAL', value: { stringValue: 'paraiso-prime' } } }
+  where: { fieldFilter: { field: { fieldPath: 'emp' }, op: 'EQUAL', value: { stringValue: emp } } }
 } });
 const atuais = resp.filter((x) => x.document).map(({ document: d }) => ({
   id: d.name.split('/').pop(), quadra: String(deFirestore(d.fields.quadra)), lote: String(deFirestore(d.fields.lote)), status: deFirestore(d.fields.status)
 }));
-const { ops, resumo } = planejarTabela(linhas, atuais);
-console.log(`Tabela de ${arquivo.dataTabela || 'data não informada'}: ${linhas.length} lotes na tabela, ${atuais.length} já gravados.`);
+const { ops, resumo } = planejarTabela(linhas, atuais, { emp });
+console.log(`${emp}: tabela de ${arquivo.dataTabela || 'data não informada'}: ${linhas.length} lotes na tabela, ${atuais.length} já gravados.`);
 console.log(`Resultado ${simular ? 'previsto' : 'gravado'}: ${resumo.disponiveis} disponíveis, ${resumo.vendidos} vendidos, ${resumo.reservasMantidas} reservas mantidas, ${resumo.vendidosMantidos} vendidos mantidos.`);
 if (simular) process.exit(0);
 for (let i = 0; i < ops.length; i += 400) {
