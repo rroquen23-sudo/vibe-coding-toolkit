@@ -1,4 +1,5 @@
-// Mapa do Condomínio Paraíso Prime (fases 1 e 2 juntas), sobre a planta oficial em img/mapa-paraiso-prime.jpg (1280×692).
+// Mapas clicáveis por empreendimento (MAPAS). Para incluir outro: planta em img/, polígonos dos lotes e uma entrada em MAPAS.
+// Paraíso Prime (fases 1 e 2 juntas): planta oficial em img/mapa-paraiso-prime.jpg (1280×692).
 // Cada quadra: caixa medida na planta + ordem dos lotes por coluna (de cima para baixo).
 import { esc } from './lotes-view.js';
 import { idLote } from './regras.js';
@@ -30,6 +31,11 @@ export const LOTES_PP = QUADRAS.flatMap(([q, x, y, w, h, colunas]) => colunas.fl
   q, n, x: x + (w / colunas.length) * ci, y: y + (h / col.length) * li, w: w / colunas.length, h: h / col.length
 }))));
 
+// Empreendimento sem entrada aqui não mostra mapa nem marca lotes ausentes como vendidos.
+export const MAPAS = {
+  'paraiso-prime': { ...MAPA_PP, lotes: LOTES_PP, nome: 'Condomínio Paraíso Prime, fases 1 e 2', titulo: 'fases 1 e 2', cor: '#3b2a5a', tabelaOficial: true }
+};
+
 export const chaveLote = (quadra, lote) => `${String(quadra).trim().toUpperCase()}-${parseInt(String(lote), 10)}`;
 
 // Disponível = verde; reservado/vendido = vermelho (o mapa não revela quem reservou).
@@ -44,11 +50,12 @@ const selo = (p) => {
 };
 const num2 = (n) => String(n).padStart(2, '0');
 
-export function svgMapa(lotes, uid) {
+export function svgMapa(lotes, uid, emp = 'paraiso-prime') {
+  const mapa = MAPAS[emp];
   const idx = new Map(lotes.map((l) => [chaveLote(l.quadra, l.lote), l]));
-  return `<svg class="mapa-pp" viewBox="0 0 ${MAPA_PP.w} ${MAPA_PP.h}" role="img" aria-label="Mapa do Condomínio Paraíso Prime, fases 1 e 2">
-  <image href="${MAPA_PP.src}" width="${MAPA_PP.w}" height="${MAPA_PP.h}"/>
-  ${LOTES_PP.map((p) => {
+  return `<svg class="mapa-pp" viewBox="0 0 ${mapa.w} ${mapa.h}" role="img" aria-label="Mapa do ${mapa.nome}">
+  <image href="${mapa.src}" width="${mapa.w}" height="${mapa.h}"/>
+  ${mapa.lotes.map((p) => {
     const l = idx.get(`${p.q}-${p.n}`);
     const cls = corMapa(l, uid);
     const b = selo(p);
@@ -62,20 +69,21 @@ export function svgMapa(lotes, uid) {
 }
 
 // Imagem (JPEG, leve para WhatsApp) para baixar: planta + destaque das unidades disponíveis + legenda e data.
-export async function pngMapa(lotes, titulo) {
+export async function pngMapa(lotes, titulo, emp = 'paraiso-prime') {
+  const mapa = MAPAS[emp];
   const img = new Image();
-  img.src = MAPA_PP.src;
+  img.src = mapa.src;
   await img.decode();
   const k = 2, topo = 70, rodape = 50;
   const c = document.createElement('canvas');
-  c.width = MAPA_PP.w * k; c.height = (MAPA_PP.h + topo + rodape) * k;
+  c.width = mapa.w * k; c.height = (mapa.h + topo + rodape) * k;
   const g = c.getContext('2d');
   g.scale(k, k);
-  g.fillStyle = '#fff'; g.fillRect(0, 0, MAPA_PP.w, MAPA_PP.h + topo + rodape);
-  g.fillStyle = '#3b2a5a'; g.font = "800 28px 'Segoe UI', Arial, sans-serif"; g.fillText(titulo, 20, 44);
-  g.drawImage(img, 0, topo, MAPA_PP.w, MAPA_PP.h);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, mapa.w, mapa.h + topo + rodape);
+  g.fillStyle = mapa.cor; g.font = "800 28px 'Segoe UI', Arial, sans-serif"; g.fillText(titulo, 20, 44);
+  g.drawImage(img, 0, topo, mapa.w, mapa.h);
   const idx = new Map(lotes.map((l) => [chaveLote(l.quadra, l.lote), l]));
-  for (const p of LOTES_PP) {
+  for (const p of mapa.lotes) {
     const cls = corMapa(idx.get(`${p.q}-${p.n}`));
     if (cls) {
       g.fillStyle = cls === 'disp' ? 'rgba(30,138,87,.55)' : 'rgba(179,38,30,.7)';
@@ -88,7 +96,7 @@ export async function pngMapa(lotes, titulo) {
     g.fillText(num2(p.n), b.x + b.w / 2, b.y + topo + b.h / 2 + 0.5);
   }
   g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  const y = MAPA_PP.h + topo + 32;
+  const y = mapa.h + topo + 32;
   g.font = "600 16px 'Segoe UI', Arial, sans-serif";
   [['rgba(30,138,87,.9)', 'Disponível'], ['rgba(179,38,30,.9)', 'Indisponível']].forEach(([cor, txt], i) => {
     g.fillStyle = cor; g.fillRect(20 + i * 170, y - 14, 18, 18);
@@ -100,11 +108,11 @@ export async function pngMapa(lotes, titulo) {
 }
 
 // Plano de gravação da tabela oficial (usado pelo Admin e pela importação automática do GitHub).
-// linhas: saída de lerTabelaVendas; atuais: lotes do PP já gravados ({ id, quadra, lote, status }).
+// linhas: saída de lerTabelaVendas; atuais: lotes do empreendimento já gravados ({ id, quadra, lote, status }).
 // Lotes da tabela -> disponíveis com valores oficiais; demais lotes do mapa -> vendidos (se marcarAusentes).
 // Lote com reserva ativa nunca muda de situação, e lote já VENDIDO nunca volta a disponível sozinho
 // (evita vender duas vezes; corrigir uma venda lançada errada é manual, em "Editar lote").
-export function planejarTabelaPP(linhas, atuais, { emp = 'paraiso-prime', marcarAusentes = true } = {}) {
+export function planejarTabela(linhas, atuais, { emp = 'paraiso-prime', marcarAusentes = true } = {}) {
   const porChave = new Map(atuais.map((l) => [chaveLote(l.quadra, l.lote), l]));
   const naTabela = new Set(linhas.map((l) => chaveLote(l.quadra, l.lote)));
   const reservado = (k) => porChave.get(k)?.status === 'reservado';
@@ -120,7 +128,7 @@ export function planejarTabelaPP(linhas, atuais, { emp = 'paraiso-prime', marcar
     ops.push([atual?.id || idLote(emp, l.quadra, l.lote), novo]);
   }
   if (marcarAusentes) {
-    for (const p of LOTES_PP) {
+    for (const p of MAPAS[emp]?.lotes || []) {
       const k = `${p.q}-${p.n}`;
       if (naTabela.has(k)) continue;
       if (reservado(k)) { resumo.reservasMantidas++; continue; }
