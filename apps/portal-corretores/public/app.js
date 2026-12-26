@@ -12,7 +12,7 @@ import { firebaseConfig } from './firebase-config.js';
 import { areaDescritiva, temMedidas, NOTA_MEDIDAS } from './medidas.js';
 import { EMP_PADRAO, fmtBRL, num, calcComissao, cpfValido, preencherModelo, idLote } from './regras.js';
 import { esc, lotesVisiveis, cardLote, situacaoLote, rodapeReajuste, lerTabelaVendas } from './lotes-view.js';
-import { svgMapa, pngMapa, planejarTabelaPP } from './mapa-pp.js';
+import { MAPAS, svgMapa, pngMapa, planejarTabela } from './mapa.js';
 import { planosDoLote, descontoLiberado, calcularSimulacao, degrausDoPlano, entradaMinima } from './simulador.js';
 import { ORIGENS, origemAtual, qualificado, diasSemContato, lerPlanilhaCRM, painelTrafego, configCRM, statusEfetivo, emAndamento, perdidoPorPrazo, rotuloStatus, slug } from './crm.js';
 const LOGOS = {
@@ -292,11 +292,11 @@ VIEWS.lotes = (v) => {
     <div class="card"><div class="mut">Reservados</div><div class="kpi" style="color:var(--alerta)">${n('reservado')}</div></div>
     ${isAdmin() ? `<div class="card"><div class="mut">Vendidos</div><div class="kpi" style="color:var(--erro)">${n('vendido')}</div></div>` : ''}
   </div>
-  ${S.empId === 'paraiso-prime' ? `<div class="card">
-    <div class="linha" style="justify-content:space-between"><h2>Mapa do condomínio · fases 1 e 2</h2>
+  ${MAPAS[S.empId] ? `<div class="card">
+    <div class="linha" style="justify-content:space-between"><h2>Mapa do condomínio · ${MAPAS[S.empId].titulo}</h2>
       <button type="button" class="sec" id="baixar-mapa">Baixar mapa com disponíveis</button></div>
     <p class="mut legenda-mapa"><span class="lg disp"></span> Disponível <span class="lg indisp"></span> Indisponível <span class="lg meu"></span> Reservado para você · toque no lote para ver detalhes</p>
-    <div class="mapa-wrap">${svgMapa(S.lotes.filter((l) => l.emp === S.empId), S.user.uid)}</div>
+    <div class="mapa-wrap">${svgMapa(S.lotes.filter((l) => l.emp === S.empId), S.user.uid, S.empId)}</div>
   </div>` : ''}
   <div class="card">
     <div class="linha filtros-topo">
@@ -338,8 +338,8 @@ VIEWS.lotes = (v) => {
   });
   if ($('#baixar-mapa')) $('#baixar-mapa').onclick = async () => {
     try {
-      const blob = await pngMapa(S.lotes.filter((l) => l.emp === S.empId), `${c.nome} — unidades disponíveis`);
-      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `mapa-paraiso-prime-${hoje()}.jpg` });
+      const blob = await pngMapa(S.lotes.filter((l) => l.emp === S.empId), `${c.nome} — unidades disponíveis`, S.empId);
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `mapa-${S.empId}-${hoje()}.jpg` });
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     } catch (e) { falha(e); }
@@ -593,8 +593,8 @@ VIEWS.simulador = async (v) => {
   <div class="card"><div class="linha" style="justify-content:space-between"><h2>1. Escolha o lote</h2>
     <label class="sel-lote">Lote<select id="sim-lote"><option value="">Selecione…</option>
       ${sel.map((l) => `<option value="${l.id}" ${S.simLote === l.id ? 'selected' : ''}>Quadra ${esc(l.quadra)} · Lote ${esc(l.lote)} — ${fmtBRL(l.preco)}</option>`).join('')}</select></label></div>
-    ${S.empId === 'paraiso-prime' ? `<p class="mut legenda-mapa"><span class="lg disp"></span> Toque num lote verde para simular</p>
-      <div class="mapa-wrap">${svgMapa(S.lotes.filter((l) => l.emp === S.empId), S.user.uid)}</div>` : ''}
+    ${MAPAS[S.empId] ? `<p class="mut legenda-mapa"><span class="lg disp"></span> Toque num lote verde para simular</p>
+      <div class="mapa-wrap">${svgMapa(S.lotes.filter((l) => l.emp === S.empId), S.user.uid, S.empId)}</div>` : ''}
   </div><div id="sim-corpo"></div>`;
   const marcar = () => v.querySelectorAll('.mapa-pp [data-id]').forEach((el) => el.classList.toggle('sel', el.dataset.id === S.simLote));
   const escolher = (id) => { S.simLote = id; S.sim.plano = null; $('#sim-lote').value = id || ''; marcar(); desenhar(); };
@@ -1054,7 +1054,7 @@ VIEWS.admin = async (v) => {
   <div class="card"><h2>Importar clientes da planilha CRM</h2>
     <p class="mut">Abra a PLANILHA CRM, selecione da linha do cabeçalho (ID, DATA…) até o último cliente, copie e cole abaixo. Cada cliente vai para o empreendimento da coluna EMPREENDIMENTO; reimportar atualiza pelo ID, sem duplicar. O corretor é ligado pelo nome cadastrado no portal.</p>
     <textarea id="crm-colar" placeholder="ID	DATA DE ULTIMO CONTATO	NOME DO CLIENTE	…"></textarea><button id="imp-crm">Importar clientes</button></div>
-  ${S.empId === 'paraiso-prime' ? `<div class="card"><h2>Tabela de vendas oficial (colar do Excel)</h2>
+  ${MAPAS[S.empId]?.tabelaOficial ? `<div class="card"><h2>Tabela de vendas oficial (colar do Excel)</h2>
     <p class="mut">Abra a planilha "TABELA GERAL", selecione as linhas dos lotes (da coluna QUADRA até "COM ANUAIS" de 10 anos), copie e cole abaixo. Cabeçalhos são ignorados.
     Os lotes da tabela ficam <b>disponíveis</b> com preço, entrada e parcelas oficiais. Lotes com reserva ativa não mudam de situação.</p>
     <textarea id="tabela-vendas" placeholder="A1	2	450	90	40500	2700	37800	673,33	590	1000	468,67	388	800"></textarea>
@@ -1173,7 +1173,7 @@ VIEWS.admin = async (v) => {
   if ($('#imp-tabela')) $('#imp-tabela').onclick = async () => {
     const linhas = lerTabelaVendas($('#tabela-vendas').value);
     if (!linhas.length) return toast('Nenhuma linha de lote reconhecida. Copie a partir da coluna QUADRA.', true);
-    const { ops, resumo } = planejarTabelaPP(linhas, S.lotes.filter((l) => l.emp === S.empId),
+    const { ops, resumo } = planejarTabela(linhas, S.lotes.filter((l) => l.emp === S.empId),
       { emp: S.empId, marcarAusentes: $('#ausentes-vendidos').checked });
     if (!confirm(`${resumo.disponiveis} lote(s) ficarão disponíveis com a tabela oficial${resumo.vendidos ? ` e ${resumo.vendidos} lote(s) serão marcados como VENDIDOS` : ''}${resumo.reservasMantidas ? ` (${resumo.reservasMantidas} reserva(s) mantida(s))` : ''}${resumo.vendidosMantidos ? `; ${resumo.vendidosMantidos} lote(s) já vendido(s) continuam vendidos` : ''}. Confirmar?`)) return;
     try {

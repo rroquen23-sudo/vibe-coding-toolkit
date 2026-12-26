@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { createSign } from 'node:crypto';
 import { lerTabelaVendas } from '../public/lotes-view.js';
-import { planejarTabelaPP } from '../public/mapa-pp.js';
+import { planejarTabela } from '../public/mapa.js';
 import { decifrar } from './tabela-cripto.mjs';
 
 const simular = process.argv.includes('--simular');
@@ -51,7 +51,7 @@ const resp = await api(':runQuery', { structuredQuery: {
 const atuais = resp.filter((x) => x.document).map(({ document: d }) => ({
   id: d.name.split('/').pop(), quadra: String(deFirestore(d.fields.quadra)), lote: String(deFirestore(d.fields.lote)), status: deFirestore(d.fields.status)
 }));
-const { ops, resumo } = planejarTabelaPP(linhas, atuais);
+const { ops, resumo } = planejarTabela(linhas, atuais);
 console.log(`Tabela de ${arquivo.dataTabela || 'data não informada'}: ${linhas.length} lotes na tabela, ${atuais.length} já gravados.`);
 console.log(`Resultado ${simular ? 'previsto' : 'gravado'}: ${resumo.disponiveis} disponíveis, ${resumo.vendidos} vendidos, ${resumo.reservasMantidas} reservas mantidas, ${resumo.vendidosMantidos} vendidos mantidos.`);
 if (simular) process.exit(0);
