@@ -147,6 +147,7 @@ pre{white-space:pre-wrap;background:var(--fundo);padding:10px;border-radius:8px}
 /* ---------- mapa do condomínio ---------- */
 .menu .marca-emp img{display:block;width:100%;height:auto;max-width:180px;margin:auto}
 .mapa-wrap{overflow-x:auto;border-radius:var(--raio-sm);background:#fff}
+.parte-mapa{margin:10px 8px 4px;color:var(--emp-cor-esc);font-size:1rem}
 .mapa-pp{display:block;width:100%;min-width:760px;height:auto}
 .lt-m{fill:transparent;stroke:none}
 .lt-m.disp{fill:rgba(30,138,87,.45);stroke:rgba(255,255,255,.7);stroke-width:.6;cursor:pointer}

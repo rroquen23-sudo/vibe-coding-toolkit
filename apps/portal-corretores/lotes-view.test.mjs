@@ -118,3 +118,15 @@ test('cartão do lote mostra a metragem descritiva quando há medidas e só a á
   assert.match(cardLote(com, pp, 'x'), /450 m² \(25x18m\)/);
   assert.match(cardLote({ ...com, frente: undefined }, pp, 'x'), /450 m²<\/span>/);
 });
+
+test('mapa do Águas do Vale: 1.080 lotes únicos em 3 plantas, iguais aos do memorial', async () => {
+  const { MAPAS, svgMapa } = await import('./public/mapa.js');
+  const av = MAPAS['aguas-do-vale'];
+  assert.equal(av.partes.length, 3);
+  assert.equal(av.lotes.length, 1080);
+  assert.equal(new Set(av.lotes.map((p) => `${p.q}-${p.n}`)).size, 1080);
+  for (const parte of av.partes) for (const p of parte.lotes) assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= parte.w + 1 && p.y + p.h <= parte.h + 1, `${p.q}-${p.n} fora da planta`);
+  const svg = svgMapa([{ id: 'x', quadra: 'A9', lote: '1', status: 'disponivel' }], 'u', 'aguas-do-vale');
+  assert.equal(svg.match(/<svg/g).length, 3);
+  assert.equal(svg.match(/data-id="x"/g).length, 1);
+});
