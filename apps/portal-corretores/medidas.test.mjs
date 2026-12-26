@@ -41,3 +41,16 @@ test('só Q-B (irregular) e D8-08 (lados x área) ficam em revisar; Q-A tem avis
   const j = JSON.parse(readFileSync(new URL('./dados/medidas-paraiso-prime.json', import.meta.url), 'utf8'));
   assert.ok(j.lotes.filter((l) => l.quadra === 'A').every((l) => !l.revisar && l.avisoInterno));
 });
+
+test('medidas do Águas do Vale: um registro por lote do mapa e lados coerentes com a área (1%)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { MAPAS } = await import('./public/mapa.js');
+  const { lotes } = JSON.parse(readFileSync(new URL('./dados/medidas-aguas-do-vale.json', import.meta.url), 'utf8'));
+  const chaves = new Set(lotes.map((l) => `${l.quadra}-${l.lote}`));
+  assert.equal(chaves.size, lotes.length);
+  assert.deepEqual(chaves, new Set(MAPAS['aguas-do-vale'].lotes.map((p) => `${p.q}-${p.n}`)));
+  for (const l of lotes.filter((x) => !x.revisar)) {
+    const area = ((l.frente + l.fundo) / 2) * ((l.latEsq + l.latDir) / 2);
+    assert.ok(Math.abs(area - l.areaPlanta) / l.areaPlanta <= 0.01, `${l.quadra}-${l.lote}`);
+  }
+});
