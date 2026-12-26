@@ -1,16 +1,18 @@
-// Grava as medidas descritivas (frente, fundo, latEsq, latDir) nos lotes do Paraíso Prime.
+// Grava as medidas descritivas (frente, fundo, latEsq, latDir) nos lotes de um empreendimento (dados/medidas-<emp>.json).
 // Só grava lotes validados (revisar=false) cuja área cadastrada confere com a da planta (tolerância 1%); se a área cadastrada é zero, grava também a área da planta.
-// Nunca toca em preço, status ou reserva. Uso: FIREBASE_SA='<json>' node tools/aplicar-medidas.mjs [--simular]
+// Nunca toca em preço, status ou reserva. Uso: FIREBASE_SA='<json>' node tools/aplicar-medidas.mjs [empreendimento] [--simular]
 // O log mostra só quantidades e identificadores de lote (nunca preços ou dados de cliente).
 import { readFileSync } from 'node:fs';
 import { createSign } from 'node:crypto';
 
 const simular = process.argv.includes('--simular');
+const emp = process.argv.slice(2).find((a) => !a.startsWith('--')) || 'paraiso-prime';
+if (!['paraiso-prime', 'aguas-do-vale'].includes(emp)) throw new Error(`Empreendimento sem arquivo de medidas: ${emp}.`);
 const sa = JSON.parse(process.env.FIREBASE_SA || '{}');
 if (!sa.private_key) throw new Error('FIREBASE_SA ausente.');
 const projeto = sa.project_id;
 const base = `https://firestore.googleapis.com/v1/projects/${projeto}/databases/(default)/documents`;
-const medidas = JSON.parse(readFileSync(new URL('../dados/medidas-paraiso-prime.json', import.meta.url), 'utf8'));
+const medidas = JSON.parse(readFileSync(new URL(`../dados/medidas-${emp}.json`, import.meta.url), 'utf8'));
 
 const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
 async function token() {
@@ -35,7 +37,7 @@ const texto = (f) => f?.stringValue ?? '';
 
 const resp = await api(':runQuery', { structuredQuery: {
   from: [{ collectionId: 'lotes' }],
-  where: { fieldFilter: { field: { fieldPath: 'emp' }, op: 'EQUAL', value: { stringValue: 'paraiso-prime' } } }
+  where: { fieldFilter: { field: { fieldPath: 'emp' }, op: 'EQUAL', value: { stringValue: emp } } }
 } });
 const atuais = new Map(resp.filter((x) => x.document).map(({ document: d }) => [
   `${texto(d.fields.quadra).toUpperCase()}-${parseInt(texto(d.fields.lote), 10)}`, { id: d.name.split('/').pop(), area: valor(d.fields.area) }
@@ -53,7 +55,7 @@ for (const m of medidas.lotes) {
   if (!(Math.abs(a.area - m.areaPlanta) / m.areaPlanta <= 0.01)) { divergentes.push(`${chave} (cadastro ${a.area} x planta ${m.areaPlanta})`); continue; }
   ops.push([a.id, medidasLote]);
 }
-console.log(`Medidas: ${medidas.lotes.length} lidas da planta, ${atuais.size} lotes no portal.`);
+console.log(`${emp}: ${medidas.lotes.length} lidas da planta, ${atuais.size} lotes no portal.`);
 console.log(`${simular ? 'Previsto' : 'Gravado'}: ${ops.length} lotes. Em revisão (não gravados): ${pulados.length} [${pulados.join(', ')}].`);
 console.log(`Lotes com área zerada no cadastro (área da planta gravada junto): ${semArea}.`);
 console.log(`Área do cadastro diverge da planta (não gravados): ${divergentes.length}${divergentes.length ? ` -> ${divergentes.join('; ')}` : ''}.`);
