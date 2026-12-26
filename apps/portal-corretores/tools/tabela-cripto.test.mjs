@@ -17,11 +17,11 @@ test('tabela criptografada só abre com a chave privada certa', () => {
 test('cada empreendimento tem o próprio arquivo de tabela e os próprios lotes', () => {
   assert.deepEqual(EMPS_TABELA.map(arquivoTabela), ['tabela-paraiso-prime.enc.json', 'tabela-aguas-do-vale.enc.json']);
   assert.throws(() => arquivoTabela('../outro'), /sem tabela oficial/);
-  const linhas = [{ quadra: 'A', lote: '1', area: 360, preco: 90000, tabela: {} }];
+  const linhas = [{ quadra: 'A9', lote: '1', area: 184.3, preco: 75000, tabela: {} }];
   const av = planejarTabela(linhas, [], { emp: 'aguas-do-vale' });
-  // Sem mapa cadastrado, o Águas do Vale grava só as linhas da tabela (nada é marcado como vendido por ausência).
-  assert.equal(av.ops.length, 1);
-  assert.equal(av.ops[0][1].emp, 'aguas-do-vale');
-  assert.equal(av.resumo.vendidos, 0);
+  // Cada empreendimento marca como vendido só o que falta do próprio mapa.
+  assert.equal(av.ops.length, 1080);
+  assert.ok(av.ops.every(([, d]) => d.emp === 'aguas-do-vale'));
+  assert.equal(av.resumo.vendidos, 1079);
   assert.ok(planejarTabela(linhas, []).ops.length > 1); // Paraíso Prime continua marcando ausentes do mapa
 });

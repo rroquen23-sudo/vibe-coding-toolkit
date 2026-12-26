@@ -3,6 +3,7 @@
 // Cada quadra: caixa medida na planta + ordem dos lotes por coluna (de cima para baixo).
 import { esc } from './lotes-view.js';
 import { idLote } from './regras.js';
+import { PARTES_AV } from './mapa-av.js';
 
 export const MAPA_PP = { src: 'img/mapa-paraiso-prime.jpg', w: 1280, h: 692 };
 
@@ -33,7 +34,9 @@ export const LOTES_PP = QUADRAS.flatMap(([q, x, y, w, h, colunas]) => colunas.fl
 
 // Empreendimento sem entrada aqui não mostra mapa nem marca lotes ausentes como vendidos.
 export const MAPAS = {
-  'paraiso-prime': { ...MAPA_PP, lotes: LOTES_PP, nome: 'Condomínio Paraíso Prime, fases 1 e 2', titulo: 'fases 1 e 2', cor: '#3b2a5a', tabelaOficial: true }
+  'paraiso-prime': { partes: [{ ...MAPA_PP, lotes: LOTES_PP }], lotes: LOTES_PP, nome: 'Condomínio Paraíso Prime, fases 1 e 2', titulo: 'fases 1 e 2', cor: '#3b2a5a', tabelaOficial: true },
+  // Águas do Vale: três plantas (Fase 1, Expansão G/H e Quadra I). tabelaOficial: a tabela cifrada entra no P6.
+  'aguas-do-vale': { partes: PARTES_AV, lotes: PARTES_AV.flatMap((p) => p.lotes), nome: 'Condomínio Águas do Vale', titulo: 'quadras A a I', cor: '#083a50', tabelaOficial: true }
 };
 
 export const chaveLote = (quadra, lote) => `${String(quadra).trim().toUpperCase()}-${parseInt(String(lote), 10)}`;
@@ -53,50 +56,55 @@ const num2 = (n) => String(n).padStart(2, '0');
 export function svgMapa(lotes, uid, emp = 'paraiso-prime') {
   const mapa = MAPAS[emp];
   const idx = new Map(lotes.map((l) => [chaveLote(l.quadra, l.lote), l]));
-  return `<svg class="mapa-pp" viewBox="0 0 ${mapa.w} ${mapa.h}" role="img" aria-label="Mapa do ${mapa.nome}">
-  <image href="${mapa.src}" width="${mapa.w}" height="${mapa.h}"/>
-  ${mapa.lotes.map((p) => {
+  return mapa.partes.map((parte) => `${mapa.partes.length > 1 ? `<h3 class="parte-mapa">${esc(parte.nome)}</h3>\n` : ''}<svg class="mapa-pp" viewBox="0 0 ${parte.w} ${parte.h}" role="img" aria-label="Mapa do ${mapa.nome}${parte.nome ? `, ${esc(parte.nome)}` : ''}">
+  <image href="${parte.src}" width="${parte.w}" height="${parte.h}"/>
+  ${parte.lotes.map((p) => {
     const l = idx.get(`${p.q}-${p.n}`);
     const cls = corMapa(l, uid);
     const b = selo(p);
     const sit = !l ? '' : cls === 'disp' ? ' — Disponível' : cls === 'meu' ? ' — Reservado para você' : ' — Indisponível';
     return `<rect x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" width="${p.w.toFixed(1)}" height="${p.h.toFixed(1)}" class="lt-m ${cls}"
-      ${l ? `data-id="${esc(l.id)}" tabindex="0"` : ''}><title>Quadra ${p.q} · Lote ${num2(p.n)}${sit}</title></rect>
+      ${l ? `data-id="${esc(l.id)}" tabindex="0"` : ''}><title>Quadra ${p.q} · Lote ${num2(p.n)}${sit}</title></rect>${parte.selo === false ? '' : `
     <g class="selo" aria-hidden="true"><rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(b.h / 2).toFixed(1)}"/>
-      <text x="${(b.x + b.w / 2).toFixed(1)}" y="${(b.y + b.h / 2).toFixed(1)}" font-size="${b.fs.toFixed(1)}">${num2(p.n)}</text></g>`;
+      <text x="${(b.x + b.w / 2).toFixed(1)}" y="${(b.y + b.h / 2).toFixed(1)}" font-size="${b.fs.toFixed(1)}">${num2(p.n)}</text></g>`}`;
   }).join('')}
-</svg>`;
+</svg>`).join('\n');
 }
 
-// Imagem (JPEG, leve para WhatsApp) para baixar: planta + destaque das unidades disponíveis + legenda e data.
+// Imagem (JPEG, leve para WhatsApp) para baixar: plantas + destaque das unidades disponíveis + legenda e data.
 export async function pngMapa(lotes, titulo, emp = 'paraiso-prime') {
   const mapa = MAPAS[emp];
-  const img = new Image();
-  img.src = mapa.src;
-  await img.decode();
-  const k = 2, topo = 70, rodape = 50;
+  const imgs = await Promise.all(mapa.partes.map(async (p) => { const img = new Image(); img.src = p.src; await img.decode(); return img; }));
+  const k = 2, topo = 70, rodape = 50, W = Math.max(...mapa.partes.map((p) => p.w));
+  const altura = mapa.partes.reduce((t, p) => t + p.h, 0);
   const c = document.createElement('canvas');
-  c.width = mapa.w * k; c.height = (mapa.h + topo + rodape) * k;
+  c.width = W * k; c.height = (altura + topo + rodape) * k;
   const g = c.getContext('2d');
   g.scale(k, k);
-  g.fillStyle = '#fff'; g.fillRect(0, 0, mapa.w, mapa.h + topo + rodape);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, altura + topo + rodape);
   g.fillStyle = mapa.cor; g.font = "800 28px 'Segoe UI', Arial, sans-serif"; g.fillText(titulo, 20, 44);
-  g.drawImage(img, 0, topo, mapa.w, mapa.h);
   const idx = new Map(lotes.map((l) => [chaveLote(l.quadra, l.lote), l]));
-  for (const p of mapa.lotes) {
-    const cls = corMapa(idx.get(`${p.q}-${p.n}`));
-    if (cls) {
-      g.fillStyle = cls === 'disp' ? 'rgba(30,138,87,.55)' : 'rgba(179,38,30,.7)';
-      g.fillRect(p.x, p.y + topo, p.w, p.h);
-      g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 0.6; g.strokeRect(p.x, p.y + topo, p.w, p.h);
+  let y0 = topo;
+  mapa.partes.forEach((parte, i) => {
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.drawImage(imgs[i], 0, y0, parte.w, parte.h);
+    for (const p of parte.lotes) {
+      const cls = corMapa(idx.get(`${p.q}-${p.n}`));
+      if (cls) {
+        g.fillStyle = cls === 'disp' ? 'rgba(30,138,87,.55)' : 'rgba(179,38,30,.7)';
+        g.fillRect(p.x, p.y + y0, p.w, p.h);
+        g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 0.6; g.strokeRect(p.x, p.y + y0, p.w, p.h);
+      }
+      if (parte.selo === false) continue; // a planta já traz o número do lote
+      const b = selo(p);
+      g.fillStyle = '#0d1b2a'; g.beginPath(); g.roundRect(b.x, b.y + y0, b.w, b.h, b.h / 2); g.fill();
+      g.fillStyle = '#fff'; g.font = `700 ${b.fs}px 'Segoe UI', Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(num2(p.n), b.x + b.w / 2, b.y + y0 + b.h / 2 + 0.5);
     }
-    const b = selo(p);
-    g.fillStyle = '#0d1b2a'; g.beginPath(); g.roundRect(b.x, b.y + topo, b.w, b.h, b.h / 2); g.fill();
-    g.fillStyle = '#fff'; g.font = `700 ${b.fs}px 'Segoe UI', Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(num2(p.n), b.x + b.w / 2, b.y + topo + b.h / 2 + 0.5);
-  }
+    y0 += parte.h;
+  });
   g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  const y = mapa.h + topo + 32;
+  const y = altura + topo + 32;
   g.font = "600 16px 'Segoe UI', Arial, sans-serif";
   [['rgba(30,138,87,.9)', 'Disponível'], ['rgba(179,38,30,.9)', 'Indisponível']].forEach(([cor, txt], i) => {
     g.fillStyle = cor; g.fillRect(20 + i * 170, y - 14, 18, 18);
